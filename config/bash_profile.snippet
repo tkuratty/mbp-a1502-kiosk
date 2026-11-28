@@ -1,0 +1,5 @@
+
+# mbp-a1502-kiosk: start labwc on tty1
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ]; then
+  exec labwc
+fi

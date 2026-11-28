@@ -1,0 +1,12 @@
+# shellcheck shell=sh
+# /etc/chromium.d/kiosk-flags
+# Debian の chromium ラッパーが読み込む。CHROMIUM_FLAGS に起動オプションを足す。
+
+# Wayland ネイティブで動かし、fcitx5 の日本語入力を使えるようにする
+CHROMIUM_FLAGS="$CHROMIUM_FLAGS --ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3"
+
+# VA-API による動画のハードウェアデコード
+# 機能名は Chromium のバージョンでよく変わる。chrome://gpu で効いているか確認すること。
+CHROMIUM_FLAGS="$CHROMIUM_FLAGS --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecoder"
+
+export CHROMIUM_FLAGS

@@ -1,0 +1,112 @@
+# トラブルシューティング
+
+作業は ⌘+T で開くターミナル（foot）か、別のマシンから SSH で行う。
+
+## 画面が真っ暗になった
+
+この構成では画面を自動で消さない（labwc に idle 設定がない）ので、通常は起きない。
+起きた場合:
+
+1. F2（明るさを上げる）を何回か押す。バックライトが 0 になっているだけのことがある。
+2. 別のマシンから SSH でログインできるか確認する。できれば OS は動いている。
+   `journalctl -b -p warning` でエラーを見る。
+3. だめなら電源ボタン長押しで強制終了。
+
+## スリープを直したい（実験）
+
+いまはスリープしない設定（`/etc/systemd/logind.conf.d/kiosk.conf`）にしている。
+直したい場合は、以下を**1つずつ**試す。どれも必ず効くとは限らない。
+
+### 状態を確認
+
+```bash
+cat /sys/power/mem_sleep          # [s2idle] か [deep] か
+cat /proc/acpi/wakeup             # 復帰に使われるデバイス一覧
+sudo systemctl suspend            # 実際に試す（戻らなければ電源長押し）
+journalctl -b -1 -k | tail -100   # 強制終了したあと、前回起動時のカーネルログを見る
+```
+
+### 試す候補
+
+**A. スリープしてもすぐ起きてしまう／不安定な場合**: USB コントローラ（XHC1）や蓋（LID0）を復帰元から外す。
+MacBook Pro 11,x / 12,x でよく使われる回避策。
+
+```bash
+echo XHC1 | sudo tee /proc/acpi/wakeup    # 実行するたびに有効／無効が切り替わる
+cat /proc/acpi/wakeup                     # disabled になったか確認
+```
+
+効いたら systemd のサービスなどで起動時に毎回実行するようにする。
+
+**B. 復帰後に画面だけ戻らない場合**: Intel GPU の省電力機能（PSR）を止める。
+`/etc/default/grub` の `GRUB_CMDLINE_LINUX_DEFAULT` に追記して `sudo update-grub` → 再起動。
+
+```
+i915.enable_psr=0
+```
+
+**C. スリープ方式を変える**: `mem_sleep_default=deep` または `mem_sleep_default=s2idle` を同じく起動オプションに追記する。
+
+直ったら `kiosk.conf` を `HandleLidSwitch=suspend` に変え、`sudo systemctl restart systemd-logind`
+（画面のセッションが落ちるので再起動のほうが確実）。
+
+## Wi-Fi がつながらない
+
+```bash
+lspci -nn | grep -i network
+ip link
+```
+
+- `14e4:43a0`（BCM4360、Late 2013 / Mid 2014）: `broadcom-sta-dkms` が必要。
+  `install.sh` が自動で入れるが、カーネル更新後に動かなくなったら
+  `sudo apt install --reinstall broadcom-sta-dkms` → 再起動。
+- `14e4:43ba`（BCM43602、Early 2015）: `firmware-brcm80211` で動くはず。
+  `sudo dmesg | grep brcmfmac` でエラーを見る。
+
+Wi-Fi の接続は ⌘+T のターミナルで `nmtui` を開いて設定する。
+インストーラーで設定したネットワーク（`/etc/network/interfaces` に書かれたもの）は NetworkManager の管理外になるので、
+NetworkManager で管理したい場合はそのファイルから該当の行を消して再起動する。
+
+## 動画がハードウェアデコードされない
+
+```bash
+vainfo   # H264 の VLD が並んでいれば GPU 側は OK
+```
+
+- `chrome://gpu` で「Video Decode」を確認する。
+- Chromium のハードウェアデコード用フラグは、バージョンでよく名前が変わる。
+  効かないときは `/etc/chromium.d/kiosk-flags` の `--enable-features=` を、
+  そのバージョンで有効な名前に直す（`chrome://flags` で "video decode" を検索）。
+- YouTube は h264ify 拡張を入れないと VP9/AV1 になり、この GPU ではハードウェアデコードできない。
+- `intel-media-va-driver` でうまくいかない場合は `i965-va-driver` を入れ、
+  `/etc/chromium.d/kiosk-flags` に `export LIBVA_DRIVER_NAME=i965` を足して試す。
+
+## 英数／かなキーが効かない
+
+1. ⌘+T でターミナルを開き、`wev` を実行する。
+2. 英数キー・かなキーを押し、表示される `sym` の名前を確認する。
+3. `~/.config/fcitx5/config` の `ActivateKeys`（かな）と `DeactivateKeys`（英数）を、その名前に書き換える。
+4. `fcitx5 -d --replace` で再起動して確認する。
+
+何も表示されない場合はキーが OS に届いていないので、Ctrl+Space で切り替える。
+
+GUI で設定したい場合は `fcitx5-configtool` を ⌘+T のターミナルから起動する。
+
+## 日本語が入力できない（Chromium）
+
+- `/etc/chromium.d/kiosk-flags` に `--enable-wayland-ime` が入っているか確認。
+- `pgrep fcitx5` で fcitx5 が動いているか確認。動いていなければ `fcitx5 -d`。
+- Chromium のバージョンによっては `--wayland-text-input-version=3` を外したほうがよい場合がある。
+
+## 音が出ない
+
+```bash
+wpctl status          # 出力デバイス（Sinks）を確認
+wpctl set-default <ID>
+```
+
+## Chromium が起動しない・おかしい
+
+- ⌘+Enter で Chromium を再起動（自動で立ち上がり直す）。
+- ⌘+T のターミナルから `chromium` を手で起動してエラーを見る。
+- プロファイルを作り直すときは `mv ~/.config/chromium ~/.config/chromium.bak`。

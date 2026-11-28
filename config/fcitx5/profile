@@ -1,0 +1,18 @@
+[Groups/0]
+# グループ名
+Name=Default
+# キーボード配列
+Default Layout=jp
+# 既定の入力メソッド
+DefaultIM=mozc
+
+[Groups/0/Items/0]
+Name=keyboard-jp
+Layout=
+
+[Groups/0/Items/1]
+Name=mozc
+Layout=
+
+[GroupOrder]
+0=Default

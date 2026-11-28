@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- labwc の設定（~/.config/labwc/rc.xml）。キオスク用に最小限だけ書いている -->
+<labwc_config>
+
+  <core>
+    <decoration>server</decoration>
+  </core>
+
+  <!-- ウィンドウのタイトルバーを最小化 -->
+  <theme>
+    <titlebar><layout>:</layout></titlebar>
+  </theme>
+
+  <!-- Chromium は常に最大化・タイトルバーなし -->
+  <windowRules>
+    <windowRule identifier="chromium*" serverDecoration="no">
+      <action name="Maximize" />
+    </windowRule>
+  </windowRules>
+
+  <keyboard>
+    <!-- Super = Mac の command キー -->
+    <keybind key="W-Return">
+      <action name="Execute" command="pkill -x chromium" />
+    </keybind>
+    <keybind key="W-t">
+      <action name="Execute" command="foot" />
+    </keybind>
+    <keybind key="W-q">
+      <action name="Close" />
+    </keybind>
+    <keybind key="A-Tab">
+      <action name="NextWindow" />
+    </keybind>
+
+    <!-- 明るさ（F1 / F2） -->
+    <keybind key="XF86MonBrightnessUp">
+      <action name="Execute" command="brightnessctl set 5%+" />
+    </keybind>
+    <keybind key="XF86MonBrightnessDown">
+      <action name="Execute" command="brightnessctl set 5%-" />
+    </keybind>
+
+    <!-- キーボードバックライト（F5 / F6） -->
+    <keybind key="XF86KbdBrightnessUp">
+      <action name="Execute" command="brightnessctl -d '*kbd_backlight' set 10%+" />
+    </keybind>
+    <keybind key="XF86KbdBrightnessDown">
+      <action name="Execute" command="brightnessctl -d '*kbd_backlight' set 10%-" />
+    </keybind>
+
+    <!-- 音量（F10 / F11 / F12） -->
+    <keybind key="XF86AudioMute">
+      <action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" />
+    </keybind>
+    <keybind key="XF86AudioLowerVolume">
+      <action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" />
+    </keybind>
+    <keybind key="XF86AudioRaiseVolume">
+      <action name="Execute" command="wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" />
+    </keybind>
+  </keyboard>
+
+  <!-- トラックパッド: タップでクリック、ナチュラルスクロール -->
+  <libinput>
+    <device category="touchpad">
+      <tap>yes</tap>
+      <naturalScroll>yes</naturalScroll>
+      <disableWhileTyping>yes</disableWhileTyping>
+    </device>
+  </libinput>
+
+</labwc_config>

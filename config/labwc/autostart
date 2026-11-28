@@ -1,0 +1,13 @@
+#!/bin/sh
+# labwc 起動時に実行される（~/.config/labwc/autostart）
+
+# 日本語入力
+fcitx5 -d --replace &
+
+# Chromium を常駐させる（閉じても 1 秒後に自動で再起動）
+(
+  while true; do
+    chromium --start-maximized "__START_URL__"
+    sleep 1
+  done
+) &

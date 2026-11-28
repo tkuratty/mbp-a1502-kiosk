@@ -1,0 +1,20 @@
+# fcitx5 のホットキー設定（~/.config/fcitx5/config）
+# Mac の かな キーは Linux では Hangul、英数 キーは Hangul_Hanja として届くことが多い。
+# 届かない場合は foot で `wev` を実行し、キーを押して表示される keysym 名に書き換える。
+
+[Hotkey]
+EnumerateWithTriggerKeys=True
+
+[Hotkey/TriggerKeys]
+# 入力メソッドの切り替え（トグル）
+0=Control+space
+
+[Hotkey/ActivateKeys]
+# かな → 日本語入力オン
+0=Hangul
+1=Hiragana_Katakana
+
+[Hotkey/DeactivateKeys]
+# 英数 → 日本語入力オフ（直接入力）
+0=Hangul_Hanja
+1=Eisu_toggle
