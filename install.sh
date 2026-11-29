@@ -5,7 +5,7 @@
 #   ユーザー名を省略すると sudo を実行したユーザー（$SUDO_USER）を使う。
 #   環境変数で次の値を変えられる:
 #     SCALE      内蔵ディスプレイの表示倍率（既定: 1.75 = 約 1463x914 相当。2 なら 1280x800 相当）
-#     AUTOLOGIN  1 にするとパスワードなしで自動ログインする（既定: 0 = 起動時にパスワードを聞く）
+#     AUTOLOGIN  1 にすると起動時にパスワードを聞かない（既定: 0 = 自動でログインし、ロック画面でパスワードを聞く）
 #     BLUETOOTH  1 にすると Bluetooth を残す（既定: 0 = 使わないので外す）
 #   例: sudo SCALE=2 ./install.sh
 #
@@ -142,17 +142,19 @@ if [[ -f /etc/network/interfaces ]] \
   fi
 fi
 
+# tty1 には自動でログインし、パスワードは labwc の起動直後のロック画面（swaylock）で聞く。
+# ロック画面の裏で Firefox などを読み込むので、パスワードを入れたらすぐに使える。
+if [[ "${AUTOLOGIN:-0}" == 1 ]]; then
+  log "tty1 に $KIOSK_USER で自動ログイン（パスワードを聞かない）"
+  LOCK_AT_LOGIN=0
+else
+  log "tty1 に $KIOSK_USER で自動ログインし、ロック画面でパスワードを聞く"
+  LOCK_AT_LOGIN=1
+fi
 GETTY_DIR=/etc/systemd/system/getty@tty1.service.d
 install -d "$GETTY_DIR"
 rm -f "$GETTY_DIR/autologin.conf"   # 以前のバージョンの自動ログイン設定
-if [[ "${AUTOLOGIN:-0}" == 1 ]]; then
-  log "tty1 に $KIOSK_USER で自動ログイン（パスワードなし）"
-  GETTY_CONF="$REPO_DIR/system/getty-autologin.conf"
-else
-  log "tty1 で $KIOSK_USER のパスワードを聞いてからログイン"
-  GETTY_CONF="$REPO_DIR/system/getty-password.conf"
-fi
-sed "s/__USER__/$KIOSK_USER/" "$GETTY_CONF" > "$GETTY_DIR/kiosk.conf"
+sed "s/__USER__/$KIOSK_USER/" "$REPO_DIR/system/getty-autologin.conf" > "$GETTY_DIR/kiosk.conf"
 
 log "蓋・電源ボタンの動作（蓋を閉じたらスリープ）"
 install -d /etc/systemd/logind.conf.d
@@ -243,7 +245,7 @@ for f in rc.xml environment; do
   as_user install -m 644 "$REPO_DIR/config/labwc/$f" "$KIOSK_HOME/.config/labwc/$f"
 done
 # SCALE は数値であることを上で確認済み
-sed "s/__SCALE__/$SCALE/" "$REPO_DIR/config/labwc/autostart" \
+sed -e "s/__SCALE__/$SCALE/" -e "s/__LOCK_AT_LOGIN__/$LOCK_AT_LOGIN/" "$REPO_DIR/config/labwc/autostart" \
   | as_user tee "$KIOSK_HOME/.config/labwc/autostart" >/dev/null
 as_user chmod 755 "$KIOSK_HOME/.config/labwc/autostart"
 as_user install -m 755 "$REPO_DIR/config/labwc/close-firefox-on-shutdown" \
@@ -272,7 +274,7 @@ fi
 log "完了"
 cat <<EOF
 
-  再起動すると、$KIOSK_USER のパスワードを聞かれます。入れると Firefox が全画面で起動します。
+  再起動すると、ロック画面でパスワードを聞かれます。裏で Firefox を読み込んでいるので、解除するとすぐに使えます。
     sudo reboot
 
   起動後にやること（README の「初回起動後」を参照）:

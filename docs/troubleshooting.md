@@ -137,6 +137,15 @@ wpctl set-default <ID>
 - labwc 自体のログは `journalctl -b -t labwc`。
 - プロファイルを作り直すときは `mv ~/.config/mozilla ~/.config/mozilla.bak`。
 
+## 起動したあとのロック画面から進まない
+
+- ロック画面はパスワードを入れて return で解除する（何も入れずに return しても何も起きない）。
+- 画面が黒いままで、パスワードを入れる輪が出ないときは、ロック画面（swaylock）が落ちている。
+  labwc はロックを保ったままなので、control + option + fn + F2 で文字の画面に切り替え、
+  ユーザー名とパスワードでログインして `pkill -x labwc` を実行する（tty1 で自動でログインし直し、ロック画面が出る）。
+- ロックをかけられなかったときは、何も起動せずにセッションを終える（ロックされていない画面を出さない）。
+  `journalctl -b -t labwc` で swaylock のエラーを見る。
+
 ## 前回のタブが戻らない
 
 - 電源ボタン（短押し）や `systemctl poweroff` で切ると、`~/.config/labwc/close-firefox-on-shutdown` が
