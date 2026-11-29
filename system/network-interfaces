@@ -1,0 +1,9 @@
+# /etc/network/interfaces
+# この端末のネットワーク（有線 LAN・Wi-Fi）は NetworkManager（nmtui / nmcli）で管理する。
+# ここ（ifupdown）には loopback だけを書く。インストーラーが書いた元の設定は
+# /etc/network/interfaces.orig に残してある。
+
+source /etc/network/interfaces.d/*
+
+auto lo
+iface lo inet loopback

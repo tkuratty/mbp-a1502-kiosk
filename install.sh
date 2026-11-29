@@ -3,8 +3,12 @@
 #
 # 使い方:  sudo ./install.sh [ユーザー名]
 #   ユーザー名を省略すると sudo を実行したユーザー（$SUDO_USER）を使う。
-#   START_URL 環境変数で起動時に開くページを変えられる:
-#     sudo START_URL=https://www.youtube.com ./install.sh
+#   環境変数で次の値を変えられる:
+#     START_URL  起動時に開くページ（既定: Chrome リモートデスクトップ）
+#     SCALE      内蔵ディスプレイの表示倍率（既定: 1.75 = 約 1463x914 相当。2 なら 1280x800 相当）
+#     AUTOLOGIN  1 にするとパスワードなしで自動ログインする（既定: 0 = 起動時にパスワードを聞く）
+#     BLUETOOTH  1 にすると Bluetooth を残す（既定: 0 = 使わないので外す）
+#   例: sudo START_URL=https://www.youtube.com SCALE=2 ./install.sh
 #
 # 何度実行しても同じ状態になるように書いてある（冪等）。
 set -euo pipefail
@@ -12,15 +16,23 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIOSK_USER="${1:-${SUDO_USER:-}}"
 START_URL="${START_URL:-https://remotedesktop.google.com/access}"
+SCALE="${SCALE:-1.75}"
 
 log() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[1;33m%s\033[0m\n' "$*"; }
 die() { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "root で実行してください: sudo ./install.sh"
 [[ -n "$KIOSK_USER" ]] || die "ユーザー名を指定してください: sudo ./install.sh <user>"
 id "$KIOSK_USER" >/dev/null 2>&1 || die "ユーザー $KIOSK_USER が存在しません"
 [[ "$KIOSK_USER" != root ]] || die "root ではなく一般ユーザーを指定してください"
+[[ "$START_URL" =~ ^https?://[^[:space:]]+$ ]] || die "START_URL は http:// か https:// で始まる URL にしてください: $START_URL"
+[[ "$SCALE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "SCALE は数値にしてください（例: 1.75, 2）: $SCALE"
 KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
+
+APT_INSTALL=(apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+# 端末から実行しても途中で質問や needrestart の画面が出て止まらないようにする
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
 
 # ---------------------------------------------------------------------------
 log "APT に contrib / non-free / non-free-firmware を追加"
@@ -38,63 +50,143 @@ fi
 apt-get update
 
 # ---------------------------------------------------------------------------
+# カーネルを含めて最新にしておく。Debian 13 のカーネルパッケージは更新のたびに
+# 名前が変わるので、古いカーネルのままだと Wi-Fi ドライバ（DKMS）のビルドがずれる。
+log "インストール済みのパッケージを最新にする"
+apt-get full-upgrade -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
+
+# ---------------------------------------------------------------------------
 log "パッケージをインストール"
 PKGS=(
   # GUI 最小構成
-  labwc foot dbus-user-session xwayland
-  # ブラウザ
-  chromium
+  labwc foot dbus-user-session xwayland wlr-randr
+  # 画面ロック（スリープの直前にロックし、復帰したらパスワードを聞く）
+  swaylock swayidle
+  # ブラウザ（chromium-l10n はメニューなどを日本語にする）
+  chromium chromium-l10n
   # 日本語入力・フォント
   fcitx5 fcitx5-mozc fcitx5-config-qt fonts-noto-cjk fonts-noto-color-emoji
   # 音
   pipewire-audio wireplumber
-  # 動画のハードウェアデコード（Broadwell / Iris 6100）
-  intel-media-va-driver vainfo
-  # 画面の明るさ・デバッグ用
-  brightnessctl wev
+  # 動画のハードウェアデコード
+  #   iHD: Broadwell 以降（Early 2015 / Iris 6100）
+  #   i965: Haswell（Late 2013・Mid 2014 / Iris 5100）。libva が iHD → i965 の順に試す
+  intel-media-va-driver i965-va-driver vainfo
+  # 画面の明るさ・電池（残りわずかで自動シャットダウン）・デバッグ用
+  brightnessctl upower wev
   # ファームウェア
   firmware-misc-nonfree firmware-brcm80211
   # 自動セキュリティ更新
-  unattended-upgrades apt-listchanges needrestart
+  unattended-upgrades needrestart
   # ネットワーク（Wi-Fi は nmtui で設定）
   network-manager
   # その他
   git curl ca-certificates pciutils
 )
-DEBIAN_FRONTEND=noninteractive apt-get install -y "${PKGS[@]}"
+"${APT_INSTALL[@]}" "${PKGS[@]}"
 
 # ---------------------------------------------------------------------------
 log "Wi-Fi チップを確認"
 # 14e4:43a0 = BCM4360（Late 2013 / Mid 2014）→ broadcom-sta (wl) が必要
 # 14e4:43ba = BCM43602（Early 2015）           → brcmfmac + firmware-brcm80211 で動く
-if lspci -nn | grep -qi '14e4:43a0'; then
+if [[ -n "$(lspci -d 14e4:43a0)" ]]; then
   log "BCM4360 を検出: broadcom-sta-dkms をインストール"
-  DEBIAN_FRONTEND=noninteractive apt-get install -y linux-headers-amd64 broadcom-sta-dkms
-  echo "  → 再起動後に Wi-Fi が使えるようになります"
+  "${APT_INSTALL[@]}" linux-headers-amd64 broadcom-sta-dkms
+  # 起動中のカーネル用のヘッダーもあれば入れる（再起動前に wl を読み込めるように）
+  "${APT_INSTALL[@]}" "linux-headers-$(uname -r)" 2>/dev/null \
+    || warn "  起動中のカーネル $(uname -r) のヘッダーは入手できません（再起動後の新しいカーネルで動きます）"
+  dkms autoinstall >/dev/null 2>&1 || true
+  DKMS_STATUS="$(dkms status broadcom-sta 2>/dev/null || true)"
+  printf '%s\n' "$DKMS_STATUS"
+  if [[ "$DKMS_STATUS" != *installed* ]]; then
+    warn "  wl のビルドに失敗した可能性があります。'sudo dkms status' と /var/lib/dkms/broadcom-sta/ のログを確認してください"
+  fi
 else
   lspci -nn | grep -i 'network' || true
 fi
 
 # ---------------------------------------------------------------------------
-log "tty1 に $KIOSK_USER で自動ログイン"
-install -d /etc/systemd/system/getty@tty1.service.d
-sed "s/__USER__/$KIOSK_USER/" "$REPO_DIR/system/getty-autologin.conf" \
-  > /etc/systemd/system/getty@tty1.service.d/autologin.conf
+log "ネットワークを NetworkManager にまとめる"
+# インストーラーは有線 LAN（や Wi-Fi）を /etc/network/interfaces（ifupdown + dhcpcd）に書く。
+# ifupdown と NetworkManager が両方動いていると、LAN ケーブルを抜いたときに dhcpcd が
+# /etc/resolv.conf を空にしてしまい、Wi-Fi はつながっているのに名前解決できなくなる。
+# loopback 以外は NetworkManager に任せる（反映は再起動後）。
+if [[ -f /etc/network/interfaces ]] \
+  && awk '$1 == "iface" && $2 != "lo" { found = 1 } END { exit !found }' /etc/network/interfaces; then
+  [[ -e /etc/network/interfaces.orig ]] || cp -a /etc/network/interfaces /etc/network/interfaces.orig
+  install -m 644 "$REPO_DIR/system/network-interfaces" /etc/network/interfaces
+  if grep -qE '^[[:space:]]*wpa-' /etc/network/interfaces.orig; then
+    warn "  インストーラーで設定した Wi-Fi は、再起動後に nmtui でもう一度つなぎ直してください"
+  fi
+fi
 
-log "蓋・電源ボタンの動作（スリープしない）"
+GETTY_DIR=/etc/systemd/system/getty@tty1.service.d
+install -d "$GETTY_DIR"
+rm -f "$GETTY_DIR/autologin.conf"   # 以前のバージョンの自動ログイン設定
+if [[ "${AUTOLOGIN:-0}" == 1 ]]; then
+  log "tty1 に $KIOSK_USER で自動ログイン（パスワードなし）"
+  GETTY_CONF="$REPO_DIR/system/getty-autologin.conf"
+else
+  log "tty1 で $KIOSK_USER のパスワードを聞いてからログイン"
+  GETTY_CONF="$REPO_DIR/system/getty-password.conf"
+fi
+sed "s/__USER__/$KIOSK_USER/" "$GETTY_CONF" > "$GETTY_DIR/kiosk.conf"
+
+log "蓋・電源ボタンの動作（蓋を閉じたらスリープ）"
 install -d /etc/systemd/logind.conf.d
 install -m 644 "$REPO_DIR/system/logind-kiosk.conf" /etc/systemd/logind.conf.d/kiosk.conf
+
+log "電池が残りわずか（2%）になったらシャットダウン"
+# 既定の HybridSleep はハイバネーションを使う。この機種では試していないので、確実な PowerOff にする
+sed -i -E 's/^CriticalPowerAction=.*/CriticalPowerAction=PowerOff/' /etc/UPower/UPower.conf
 
 log "Chromium の起動フラグ"
 install -d /etc/chromium.d
 install -m 644 "$REPO_DIR/system/chromium-kiosk-flags" /etc/chromium.d/kiosk-flags
 
+log "YouTube を H.264 で再生させる拡張（h264only）"
+# Debian の chromium は /usr/share/chromium/extensions/ の拡張を自動で読み込む。
+# root 所有の場所に置くので、ユーザー側からは書き換えられない。
+install -d /usr/share/chromium/extensions/h264only
+install -m 644 "$REPO_DIR/extensions/h264only/manifest.json" "$REPO_DIR/extensions/h264only/h264only.js" \
+  /usr/share/chromium/extensions/h264only/
+
 log "自動セキュリティ更新を有効化"
 install -m 644 "$REPO_DIR/system/20auto-upgrades" /etc/apt/apt.conf.d/20auto-upgrades
 
+log "起動メニュー（GRUB）の待ち時間を短くする"
+install -d /etc/default/grub.d
+install -m 644 "$REPO_DIR/system/grub-kiosk.cfg" /etc/default/grub.d/kiosk.cfg
+update-grub
+
+log "使わないサービスを外す"
+# 推奨パッケージとして入るが、この端末では使わない:
+#   avahi-daemon  mDNS。LAN に向けて待ち受ける（攻撃面になる）
+#   modemmanager  携帯回線のモデム用
+#   bluez         Bluetooth（BLUETOOTH=1 のときは残す）
+UNUSED=(avahi-daemon modemmanager)
+[[ "${BLUETOOTH:-0}" == 1 ]] || UNUSED+=(bluez)
+apt-get purge -y "${UNUSED[@]}"
+
+log "SSH は鍵認証だけにする"
+if [[ -s "$KIOSK_HOME/.ssh/authorized_keys" ]]; then
+  install -m 644 "$REPO_DIR/system/sshd-kiosk.conf" /etc/ssh/sshd_config.d/kiosk.conf
+  if sshd -t; then
+    systemctl reload ssh
+  else
+    rm -f /etc/ssh/sshd_config.d/kiosk.conf
+    die "sshd の設定チェックに失敗したので、SSH の設定は元に戻しました"
+  fi
+else
+  warn "  $KIOSK_HOME/.ssh/authorized_keys がないので、SSH のパスワード認証は残しています"
+  warn "  （別のマシンから ssh-copy-id で鍵を登録してから、install.sh をもう一度実行すると鍵認証だけになります）"
+fi
+
 # ---------------------------------------------------------------------------
 log "$KIOSK_USER のユーザー設定を配置"
-usermod -aG video,input "$KIOSK_USER"
+# 画面の明るさを変えるために video グループに入れる。
+# 入力デバイスは labwc が logind 経由で開くので input グループは不要。
+usermod -aG video "$KIOSK_USER"
 
 as_user() { sudo -u "$KIOSK_USER" "$@"; }
 as_user install -d "$KIOSK_HOME/.config/labwc" "$KIOSK_HOME/.config/fcitx5"
@@ -102,9 +194,12 @@ as_user install -d "$KIOSK_HOME/.config/labwc" "$KIOSK_HOME/.config/fcitx5"
 for f in rc.xml environment; do
   as_user install -m 644 "$REPO_DIR/config/labwc/$f" "$KIOSK_HOME/.config/labwc/$f"
 done
-sed "s|__START_URL__|$START_URL|" "$REPO_DIR/config/labwc/autostart" \
+# SCALE は数値であることを上で確認済み
+sed "s/__SCALE__/$SCALE/" "$REPO_DIR/config/labwc/autostart" \
   | as_user tee "$KIOSK_HOME/.config/labwc/autostart" >/dev/null
 as_user chmod 755 "$KIOSK_HOME/.config/labwc/autostart"
+# URL はスクリプトに埋め込まず、別ファイルに書いて autostart から読む
+printf '%s\n' "$START_URL" | as_user tee "$KIOSK_HOME/.config/labwc/start-url" >/dev/null
 
 # fcitx5 の設定は、ユーザーが GUI で変更済みなら上書きしない
 for f in profile config; do
@@ -113,24 +208,28 @@ for f in profile config; do
   fi
 done
 
-# tty1 でログインしたら labwc を起動
-PROFILE="$KIOSK_HOME/.bash_profile"
+# tty1 でログインしたら labwc を起動する。
+# ~/.bash_profile を作ると bash が ~/.profile（と ~/.bashrc）を読まなくなるので、~/.profile に追記する。
+PROFILE="$KIOSK_HOME/.profile"
 MARK="# mbp-a1502-kiosk: start labwc on tty1"
+if [[ -f "$KIOSK_HOME/.bash_profile" ]]; then
+  warn "  $KIOSK_HOME/.bash_profile があると ~/.profile が読まれず labwc が起動しません。不要なら削除してください"
+fi
 if ! as_user grep -qF "$MARK" "$PROFILE" 2>/dev/null; then
-  as_user tee -a "$PROFILE" >/dev/null < "$REPO_DIR/config/bash_profile.snippet"
+  as_user tee -a "$PROFILE" >/dev/null < "$REPO_DIR/config/profile.snippet"
 fi
 
 # ---------------------------------------------------------------------------
 log "完了"
 cat <<EOF
 
-  再起動すると、$KIOSK_USER で自動ログインし、Chromium が全画面で起動します。
+  再起動すると、$KIOSK_USER のパスワードを聞かれます。入れると Chromium が全画面で起動します。
     sudo reboot
 
   起動後にやること（README の「初回起動後」を参照）:
-    - h264ify 拡張を入れる（YouTube を H.264 で再生させる）
+    - Wi-Fi: Ctrl+Alt+T でターミナルを開いて nmtui
     - chrome://gpu で Video Decode が Hardware accelerated か確認
     - 英数／かなキーで日本語入力が切り替わるか確認（だめなら foot で wev）
 
-  ショートカット: Super+Enter = Chromium 再起動 / Super+T = ターミナル
+  ショートカット: Ctrl+Alt+T = ターミナル / Ctrl+Alt+R = Chromium 再起動
 EOF

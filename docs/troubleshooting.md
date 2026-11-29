@@ -1,28 +1,33 @@
 # トラブルシューティング
 
-作業は ⌘+T で開くターミナル（foot）か、別のマシンから SSH で行う。
+作業は Ctrl+Alt+T で開くターミナル（foot）か、別のマシンから SSH で行う。
 
 ## 画面が真っ暗になった
 
 この構成では画面を自動で消さない（labwc に idle 設定がない）ので、通常は起きない。
 起きた場合:
 
-1. F2（明るさを上げる）を何回か押す。バックライトが 0 になっているだけのことがある。
+1. F2（明るさを上げる）を何回か押す（F1 では 0 まで下がらないようにしてある）。
 2. 別のマシンから SSH でログインできるか確認する。できれば OS は動いている。
    `journalctl -b -p warning` でエラーを見る。
 3. だめなら電源ボタン長押しで強制終了。
 
-## スリープを直したい（実験）
+## スリープから戻らない
 
-いまはスリープしない設定（`/etc/systemd/logind.conf.d/kiosk.conf`）にしている。
-直したい場合は、以下を**1つずつ**試す。どれも必ず効くとは限らない。
+蓋を閉じるとスリープする（`/etc/systemd/logind.conf.d/kiosk.conf` の `HandleLidSwitch=suspend`）。
+MacBookPro11,1（Late 2013 / Mid 2014）+ Debian 13（カーネル 6.12）では、deep（S3）スリープから
+画面・Wi-Fi・セッションが戻ることを確認している。ほかの機種やカーネル更新で戻らなくなった場合は、
+以下を**1つずつ**試す。どれも必ず効くとは限らない。
+
+困ったときは `kiosk.conf` を `HandleLidSwitch=ignore`（スリープしない）に戻し、
+`sudo systemctl reload systemd-logind` で反映する。
 
 ### 状態を確認
 
 ```bash
 cat /sys/power/mem_sleep          # [s2idle] か [deep] か
 cat /proc/acpi/wakeup             # 復帰に使われるデバイス一覧
-sudo systemctl suspend            # 実際に試す（戻らなければ電源長押し）
+sudo rtcwake -m mem -s 20         # 20 秒スリープして自動で起きる（キーを押さずに試せる）
 journalctl -b -1 -k | tail -100   # 強制終了したあと、前回起動時のカーネルログを見る
 ```
 
@@ -47,8 +52,16 @@ i915.enable_psr=0
 
 **C. スリープ方式を変える**: `mem_sleep_default=deep` または `mem_sleep_default=s2idle` を同じく起動オプションに追記する。
 
-直ったら `kiosk.conf` を `HandleLidSwitch=suspend` に変え、`sudo systemctl restart systemd-logind`
-（画面のセッションが落ちるので再起動のほうが確実）。
+**D. 復帰後に Wi-Fi だけ戻らない場合（BCM4360 / wl）**: スリープ前に `wl` を外し、復帰後に読み込み直すフックを置く。
+`/usr/lib/systemd/system-sleep/wl` を次の内容で作り、`sudo chmod 755` で実行できるようにする。
+
+```sh
+#!/bin/sh
+case "$1" in
+  pre)  modprobe -r wl ;;
+  post) modprobe wl ;;
+esac
+```
 
 ## Wi-Fi がつながらない
 
@@ -63,7 +76,7 @@ ip link
 - `14e4:43ba`（BCM43602、Early 2015）: `firmware-brcm80211` で動くはず。
   `sudo dmesg | grep brcmfmac` でエラーを見る。
 
-Wi-Fi の接続は ⌘+T のターミナルで `nmtui` を開いて設定する。
+Wi-Fi の接続は Ctrl+Alt+T のターミナルで `nmtui` を開いて設定する。
 インストーラーで設定したネットワーク（`/etc/network/interfaces` に書かれたもの）は NetworkManager の管理外になるので、
 NetworkManager で管理したい場合はそのファイルから該当の行を消して再起動する。
 
@@ -77,20 +90,25 @@ vainfo   # H264 の VLD が並んでいれば GPU 側は OK
 - Chromium のハードウェアデコード用フラグは、バージョンでよく名前が変わる。
   効かないときは `/etc/chromium.d/kiosk-flags` の `--enable-features=` を、
   そのバージョンで有効な名前に直す（`chrome://flags` で "video decode" を検索）。
-- YouTube は h264ify 拡張を入れないと VP9/AV1 になり、この GPU ではハードウェアデコードできない。
-- `intel-media-va-driver` でうまくいかない場合は `i965-va-driver` を入れ、
-  `/etc/chromium.d/kiosk-flags` に `export LIBVA_DRIVER_NAME=i965` を足して試す。
+- YouTube は何もしないと VP9/AV1 になり、この GPU ではハードウェアデコードできない。
+  `install.sh` が `/usr/share/chromium/extensions/h264only` に入れる拡張で H.264 にしている。
+  `chrome://extensions` に h264only が出ているか、動画の「詳細統計情報」の Codecs が `avc1` かを確認する。
+- GPU ドライバは 2 つ入れてある。Early 2015（Broadwell）は `intel-media-va-driver`（iHD）、
+  Late 2013 / Mid 2014（Haswell）は `i965-va-driver` が使われる（libva が iHD → i965 の順に試す）。
+  `vainfo` の 1 行目近くの `Driver version` でどちらが使われているか分かる。
+  Broadwell で iHD がうまくいかない場合は、`/etc/chromium.d/kiosk-flags` に
+  `export LIBVA_DRIVER_NAME=i965` を足して試す。
 
 ## 英数／かなキーが効かない
 
-1. ⌘+T でターミナルを開き、`wev` を実行する。
+1. Ctrl+Alt+T でターミナルを開き、`wev` を実行する。
 2. 英数キー・かなキーを押し、表示される `sym` の名前を確認する。
 3. `~/.config/fcitx5/config` の `ActivateKeys`（かな）と `DeactivateKeys`（英数）を、その名前に書き換える。
 4. `fcitx5 -d --replace` で再起動して確認する。
 
 何も表示されない場合はキーが OS に届いていないので、Ctrl+Space で切り替える。
 
-GUI で設定したい場合は `fcitx5-configtool` を ⌘+T のターミナルから起動する。
+GUI で設定したい場合は `fcitx5-configtool` を Ctrl+Alt+T のターミナルから起動する。
 
 ## 日本語が入力できない（Chromium）
 
@@ -107,6 +125,7 @@ wpctl set-default <ID>
 
 ## Chromium が起動しない・おかしい
 
-- ⌘+Enter で Chromium を再起動（自動で立ち上がり直す）。
-- ⌘+T のターミナルから `chromium` を手で起動してエラーを見る。
+- Ctrl+Alt+R で Chromium を再起動（自動で立ち上がり直す）。
+- Ctrl+Alt+T のターミナルから `chromium` を手で起動してエラーを見る。
+- labwc 自体のログは `journalctl -b -t labwc`。
 - プロファイルを作り直すときは `mv ~/.config/chromium ~/.config/chromium.bak`。
