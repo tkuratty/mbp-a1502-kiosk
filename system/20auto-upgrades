@@ -3,4 +3,5 @@
 // 対象は /etc/apt/apt.conf.d/50unattended-upgrades の既定値（Debian 公式の stable と security）。
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
-APT::Periodic::AutocleanInterval "7";
+// unattended-upgrades がダウンロードしたパッケージ（.deb）も、毎日すべて消す
+APT::Periodic::CleanInterval "1";
