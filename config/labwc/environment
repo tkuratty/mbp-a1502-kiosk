@@ -1,7 +1,7 @@
 # labwc が子プロセスに渡す環境変数（~/.config/labwc/environment）
 
-# キーボード配列: JIS の MacBook なら jp、US 配列なら us にする
-XKB_DEFAULT_LAYOUT=jp
+# キーボード配列（install.sh の KEYBOARD で決まる。JIS は jp、US は us）
+XKB_DEFAULT_LAYOUT=__KEYBOARD__
 
 # fcitx5（XWayland で動くアプリ向け。Firefox は Wayland ネイティブで動く）
 XMODIFIERS=@im=fcitx

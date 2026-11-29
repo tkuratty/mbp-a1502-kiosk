@@ -5,9 +5,10 @@
 #   ユーザー名を省略すると sudo を実行したユーザー（$SUDO_USER）を使う。
 #   環境変数で次の値を変えられる:
 #     SCALE      内蔵ディスプレイの表示倍率（既定: 1.75 = 約 1463x914 相当。2 なら 1280x800 相当）
+#     KEYBOARD   キーボード配列。jp（JIS、既定）か us
 #     AUTOLOGIN  1 にすると起動時にパスワードを聞かない（既定: 0 = 自動でログインし、ロック画面でパスワードを聞く）
 #     BLUETOOTH  1 にすると Bluetooth を残す（既定: 0 = 使わないので外す）
-#   例: sudo SCALE=2 ./install.sh
+#   例: sudo KEYBOARD=us SCALE=2 ./install.sh
 #
 # 何度実行しても同じ状態になるように書いてある（冪等）。
 set -euo pipefail
@@ -15,6 +16,7 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIOSK_USER="${1:-${SUDO_USER:-}}"
 SCALE="${SCALE:-1.75}"
+KEYBOARD="${KEYBOARD:-jp}"
 
 log() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m%s\033[0m\n' "$*"; }
@@ -25,6 +27,7 @@ die() { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 id "$KIOSK_USER" >/dev/null 2>&1 || die "ユーザー $KIOSK_USER が存在しません"
 [[ "$KIOSK_USER" != root ]] || die "root ではなく一般ユーザーを指定してください"
 [[ "$SCALE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "SCALE は数値にしてください（例: 1.75, 2）: $SCALE"
+[[ "$KEYBOARD" =~ ^(jp|us)$ ]] || die "KEYBOARD は jp か us にしてください: $KEYBOARD"
 KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
 as_user() { sudo -u "$KIOSK_USER" "$@"; }
 
@@ -241,9 +244,10 @@ usermod -aG video "$KIOSK_USER"
 
 as_user install -d "$KIOSK_HOME/.config/labwc" "$KIOSK_HOME/.config/fcitx5"
 
-for f in rc.xml environment; do
-  as_user install -m 644 "$REPO_DIR/config/labwc/$f" "$KIOSK_HOME/.config/labwc/$f"
-done
+as_user install -m 644 "$REPO_DIR/config/labwc/rc.xml" "$KIOSK_HOME/.config/labwc/rc.xml"
+# KEYBOARD は jp か us であることを上で確認済み
+sed "s/__KEYBOARD__/$KEYBOARD/" "$REPO_DIR/config/labwc/environment" \
+  | as_user tee "$KIOSK_HOME/.config/labwc/environment" >/dev/null
 # SCALE は数値であることを上で確認済み
 sed -e "s/__SCALE__/$SCALE/" -e "s/__LOCK_AT_LOGIN__/$LOCK_AT_LOGIN/" "$REPO_DIR/config/labwc/autostart" \
   | as_user tee "$KIOSK_HOME/.config/labwc/autostart" >/dev/null
@@ -252,12 +256,18 @@ as_user install -m 755 "$REPO_DIR/config/labwc/close-firefox-on-shutdown" \
   "$KIOSK_HOME/.config/labwc/close-firefox-on-shutdown"
 rm -f "$KIOSK_HOME/.config/labwc/start-url"   # 以前のバージョンの起動 URL（いまは前回のタブを開き直す）
 
-# fcitx5 の設定は、ユーザーが GUI で変更済みなら上書きしない
-for f in profile config; do
-  if [[ ! -e "$KIOSK_HOME/.config/fcitx5/$f" ]]; then
-    as_user install -m 644 "$REPO_DIR/config/fcitx5/$f" "$KIOSK_HOME/.config/fcitx5/$f"
-  fi
-done
+# fcitx5 の設定は、ユーザーが変えているかもしれないので、なければ置く。
+# すでにある profile は、キーボード配列の行だけを KEYBOARD に合わせる
+if [[ -e "$KIOSK_HOME/.config/fcitx5/profile" ]]; then
+  as_user sed -i -E "s/^Default Layout=.*/Default Layout=$KEYBOARD/; s/^Name=keyboard-[a-z]+$/Name=keyboard-$KEYBOARD/" \
+    "$KIOSK_HOME/.config/fcitx5/profile"
+else
+  sed "s/__KEYBOARD__/$KEYBOARD/" "$REPO_DIR/config/fcitx5/profile" \
+    | as_user tee "$KIOSK_HOME/.config/fcitx5/profile" >/dev/null
+fi
+if [[ ! -e "$KIOSK_HOME/.config/fcitx5/config" ]]; then
+  as_user install -m 644 "$REPO_DIR/config/fcitx5/config" "$KIOSK_HOME/.config/fcitx5/config"
+fi
 
 # tty1 でログインしたら labwc を起動する。
 # ~/.bash_profile を作ると bash が ~/.profile（と ~/.bashrc）を読まなくなるので、~/.profile に追記する。

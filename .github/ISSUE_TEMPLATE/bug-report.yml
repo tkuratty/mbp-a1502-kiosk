@@ -1,0 +1,33 @@
+name: 不具合の報告 / Bug report
+description: うまく動かないことを報告する / Report something that does not work
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        セキュリティの問題（脆弱性）は、公開の Issue ではなく SECURITY.md の方法で非公開で報告してください。
+        Please report security vulnerabilities privately as described in SECURITY.md, not here.
+  - type: input
+    id: model
+    attributes:
+      label: 機種の識別子 / Model identifier
+      description: "`cat /sys/class/dmi/id/product_name`"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きたか / What happened
+      description: 期待した動きと、実際の動き / What you expected and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現する手順 / Steps to reproduce
+  - type: textarea
+    id: logs
+    attributes:
+      label: ログ / Logs
+      description: "`install.sh` の出力や `journalctl -b -t labwc` など（パスワードや個人情報は消してください）/ Remove passwords and personal data"
+      render: text
