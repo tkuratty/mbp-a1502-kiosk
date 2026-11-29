@@ -1,0 +1,55 @@
+name: 動作報告 / Hardware report
+description: ほかの MacBook で試した結果を教えてください / Tell us how it went on your MacBook
+title: "[動作報告] "
+labels: ["hardware-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        試していただきありがとうございます。うまくいかなかった点も、そのまま書いてください。
+        Thanks for trying it. Please report what did not work, too.
+  - type: input
+    id: model
+    attributes:
+      label: 機種の識別子 / Model identifier
+      description: "`cat /sys/class/dmi/id/product_name` の結果（例: MacBookPro11,1）"
+    validations:
+      required: true
+  - type: input
+    id: wifi
+    attributes:
+      label: Wi-Fi チップ / Wi-Fi chip
+      description: "`lspci -nn | grep -i network` の結果"
+  - type: dropdown
+    id: keyboard
+    attributes:
+      label: キーボード配列 / Keyboard layout
+      options:
+        - JIS
+        - US
+        - その他 / Other
+  - type: input
+    id: debian
+    attributes:
+      label: Debian のバージョン / Debian version
+      description: "`cat /etc/debian_version`"
+  - type: checkboxes
+    id: works
+    attributes:
+      label: 動いたもの / What works
+      options:
+        - label: install.sh が最後まで成功した / install.sh finished
+        - label: Wi-Fi
+        - label: 画面の倍率 / Display scaling
+        - label: 日本語入力 / Japanese input
+        - label: 音 / Sound
+        - label: YouTube の GPU デコード（Codecs が avc1 で、ファンが静か）/ GPU video decoding
+        - label: 蓋を閉じてスリープ → 開けて復帰 / Lid sleep and resume
+        - label: 明るさ・音量のキー / Brightness and volume keys
+        - label: Chrome リモートデスクトップ / Chrome Remote Desktop
+        - label: シャットダウン後にタブが戻る / Tabs restored after shutdown
+  - type: textarea
+    id: notes
+    attributes:
+      label: 気づいたこと・うまくいかなかったこと / Notes and problems
+      description: エラーの内容や、`journalctl -b -t labwc` の気になる行など / Error messages, log lines

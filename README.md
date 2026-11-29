@@ -1,5 +1,7 @@
 # mbp-a1502-kiosk
 
+[English](README.en.md)
+
 古い MacBook Pro（A1502 / 13インチ Retina, Late 2013〜Early 2015）を、
 **Debian 13 最小構成 + labwc + Firefox ESR** だけの軽量端末にするためのセットアップ一式。
 
@@ -22,6 +24,18 @@
 | 動画 | VA-API（Haswell は i965、Broadwell は iHD）で H.264 を GPU でデコード。YouTube は Firefox のポリシーで VP9 / AV1 を止めて H.264 にする |
 | ログイン | tty1 に自動でログイン → labwc がすぐにロック画面を出し、その裏で Firefox を起動（前回のタブを開き直す。ホームボタンはリモートデスクトップ）→ パスワードで解除するとすぐに使える |
 | 電源 | 蓋を閉じたらスリープ、開けたら復帰。電源ボタン短押しでシャットダウン。電池が 2% でシャットダウン |
+
+## 対応機種
+
+| 機種（識別子） | Wi-Fi | GPU | 状態 |
+|---|---|---|---|
+| MacBook Pro 13 インチ Late 2013 / Mid 2014（MacBookPro11,1） | BCM4360（`wl`、`install.sh` が自動で入れる） | Haswell / Iris 5100 | **確認済み**（Debian 13.8、2026 年 11 月） |
+| MacBook Pro 13 インチ Early 2015（MacBookPro12,1） | BCM43602（`brcmfmac`） | Broadwell / Iris 6100 | 未確認（動くはず） |
+| MacBook Air 2013〜2017（MacBookAir6,x / 7,x） | BCM4360 など | Haswell / Broadwell | 未確認（動くはず。画面の倍率は `SCALE=1` が合う） |
+| MacBook Pro 15 インチ 2013〜2015 | BCM4360 / BCM43602 | NVIDIA / AMD の GPU を積むモデルあり | 未対応（GPU まわりの手直しが要る） |
+
+機種の識別子は `cat /sys/class/dmi/id/product_name`、Wi-Fi のチップは `lspci -nn | grep -i network` で分かる。
+ほかの機種で試したら、[動作報告](https://github.com/tkuratty/mbp-a1502-kiosk/issues/new?template=hardware-report.yml)で教えてほしい。
 
 ## セットアップ手順
 
@@ -50,17 +64,14 @@ sudo ./install.sh
 sudo reboot
 ```
 
-画面の表示倍率を変えたい場合:
+`install.sh` には、環境変数で次のオプションを渡せる（例: `sudo KEYBOARD=us SCALE=2 ./install.sh`）。
 
-```bash
-sudo SCALE=2 ./install.sh
-```
-
-`SCALE` は内蔵ディスプレイ（2560×1600）の倍率。既定の 1.75 で約 1463×914 相当（macOS の「1440×900」に近い）。
-2 にすると macOS の既定と同じ「1280×800 相当」で、文字がもう一回り大きくなる。
-
-US 配列の MacBook なら、実行前に `config/labwc/environment` と `config/fcitx5/profile` の
-`jp` を `us` に変える。
+| 変数 | 既定 | 意味 |
+|---|---|---|
+| `KEYBOARD` | `jp` | キーボード配列。US 配列の MacBook なら `us`（英数／かなキーがないので、日本語入力の切り替えは control + Space） |
+| `SCALE` | `1.75` | 内蔵ディスプレイ（2560×1600）の倍率。1.75 で約 1463×914 相当（macOS の「1440×900」に近い）、2 で macOS の既定と同じ 1280×800 相当 |
+| `AUTOLOGIN` | `0` | `1` にすると起動時にパスワードを聞かない（家の外に持ち出さないとき） |
+| `BLUETOOTH` | `0` | `1` にすると Bluetooth を残す（先に `sudo apt install bluez`） |
 
 ### 3. 初回起動後
 
@@ -109,7 +120,7 @@ fn を押さずにそのまま押すと、キーに書いてある機能にな�
 |---|---|
 | かな | 日本語入力にする |
 | 英数 | 直接入力（英字）にする |
-| control + Space | 日本語入力と直接入力を切り替える |
+| control + Space | 日本語入力と直接入力を切り替える（US 配列ではこれを使う） |
 
 ### Firefox
 
@@ -174,18 +185,20 @@ ls /var/log/unattended-upgrades/
 何かを足すときに推奨パッケージも入れたい場合は `sudo apt install --install-recommends <パッケージ>`。
 なお `install.sh` を再実行すると、`install.sh` に書いていない推奨パッケージは外れる（手で入れたパッケージは残る）。
 ダウンロードしたパッケージ（.deb）も残さない設定にしている（`/var/cache/apt` を毎日空にする）。
-ただし `~/.config/fcitx5/` の設定は、すでにあるときは上書きしない。
+
+`~/.config/fcitx5/` の設定は、すでにあるときは上書きしない（キーボード配列の行だけ `KEYBOARD` に合わせる）。
 
 ## ファイル構成
 
 ```
 install.sh                    セットアップ本体
-config/labwc/                 ~/.config/labwc/ に入るファイル
+config/labwc/                 ~/.config/labwc/ に入るファイル（close-firefox-on-shutdown はシャットダウン前に Firefox を終了させる）
 config/fcitx5/                ~/.config/fcitx5/ に入るファイル（初回のみ）
 config/profile.snippet        ~/.profile に追記。tty1 ログイン時に labwc を起動
 system/                       /etc 以下に入るファイル
 docs/background.md            この構成にした経緯
 docs/troubleshooting.md       スリープ・Wi-Fi・動画・日本語入力の対処
+.github/ISSUE_TEMPLATE/       動作報告・不具合報告のテンプレート
 ```
 
 ## 注意
