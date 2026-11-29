@@ -6,8 +6,26 @@ for out in $(wlr-randr | awk '/^eDP/ {print $1}'); do
   wlr-randr --output "$out" --scale __SCALE__
 done
 
+# 画面ロック（swaylock）。-f はロックがかかってから戻る。
+# -e は空のまま return を押しても照合しない、-F は失敗した回数を出す。
+# パスワードを間違えると、PAM（/etc/pam.d/login の pam_faildelay）で 3 秒ほど待たされる。
+LOCK='swaylock -f -e -F --indicator-idle-visible -c 000000'
+
+# 起動時のロック。ログインは tty1 で自動で行い、パスワードはここで聞く
+# （install.sh を AUTOLOGIN=1 で実行したときは聞かない）。
+# ロックがかかってから下の Firefox などを起動するので、パスワードを入れている間に裏で読み込みが進み、
+# 解除したときにはすでに使える。ロックできなかったときは、何も起動せずにセッションを終える。
+LABWC_PID="${LABWC_PID:-$PPID}"
+LOCK_AT_LOGIN=__LOCK_AT_LOGIN__
+if [ "$LOCK_AT_LOGIN" = 1 ]; then
+  if ! sh -c "$LOCK"; then
+    kill "$LABWC_PID"
+    exit 1
+  fi
+fi
+
 # スリープの直前に画面をロックする（蓋を開けたらパスワードを聞く）
-swayidle -w before-sleep 'swaylock -f -c 000000' lock 'swaylock -f -c 000000' &
+swayidle -w before-sleep "$LOCK" lock "$LOCK" &
 
 # 日本語入力。DISPLAY を外して起動し、X11（Xwayland）に接続させない
 # （接続すると、使っていない Xwayland が起動して 80 MB ほど使う）
@@ -20,7 +38,6 @@ env -u DISPLAY fcitx5 -d --replace &
 # 前回のタブを開き直す（ホームはリモートデスクトップ。/etc/firefox/policies/policies.json）。
 # Wayland・日本語入力（text-input-v3）・GPU デコードは、何も指定しなくても使われる。
 # labwc が終了したとき・シャットダウン中は、起動し直さない
-LABWC_PID="${LABWC_PID:-$PPID}"
 SHUTTING_DOWN="$XDG_RUNTIME_DIR/mbp-kiosk-shutting-down"
 (
   while kill -0 "$LABWC_PID" 2>/dev/null && [ ! -e "$SHUTTING_DOWN" ]; do
