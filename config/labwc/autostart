@@ -38,8 +38,12 @@ env -u DISPLAY fcitx5 -d --replace &
 # 前回のタブを開き直す（ホームはリモートデスクトップ。/etc/firefox/policies/policies.json）。
 # Wayland・日本語入力（text-input-v3）・GPU デコードは、何も指定しなくても使われる。
 # labwc が終了したとき・シャットダウン中は、起動し直さない
+# 最初の起動だけ、ネットワーク（Wi-Fi）につながるまで待つ（最大 30 秒。NetworkManager の nm-online）。
+# 起動直後はまだつながっていないことがあり、そのまま起動すると Firefox がオフラインと判断して、
+# 前回のタブが NS_ERROR_OFFLINE になる。待つのはロック画面の裏なので、パスワードを入れている間に済む。
 SHUTTING_DOWN="$XDG_RUNTIME_DIR/mbp-kiosk-shutting-down"
 (
+  nm-online -q -t 30 || true
   while kill -0 "$LABWC_PID" 2>/dev/null && [ ! -e "$SHUTTING_DOWN" ]; do
     firefox-esr
     sleep 1
