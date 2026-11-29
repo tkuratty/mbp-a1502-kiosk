@@ -10,6 +10,8 @@
 FLAG="$XDG_RUNTIME_DIR/mbp-kiosk-shutting-down"
 rm -f "$FLAG"
 
+# sh -c に渡すスクリプトは、ここでは展開せずにそのまま渡す（$1 などは中の sh が展開する）
+# shellcheck disable=SC2016
 exec systemd-inhibit --what=shutdown --mode=delay \
   --who=mbp-a1502-kiosk --why="Firefox を終了してセッションを保存する" \
   sh -c '
