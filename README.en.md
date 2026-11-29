@@ -110,7 +110,7 @@ The MacBook's **control** and **option** keys are Linux's Ctrl and Alt.
 | Power button, short press | Shut down (Firefox saves its tabs first) |
 | Power button, long press | Force power off (only if frozen) |
 | Hold option at power on | Choose the boot disk |
-| Hold Esc at power on | Show the GRUB menu (with a GRUB password set, editing or other entries ask for user `admin` and that password) |
+| Hold Esc at power on, release it when the menu appears | Show the GRUB menu (with a GRUB password set, editing or other entries ask for user `admin` and that password) |
 | control + option + fn + F2 / F1 | Switch to a text console (tty2) and back |
 
 Firefox on Linux uses **control** where macOS uses ⌘ (control + C / V, control + L, control + T / W, and so on).
