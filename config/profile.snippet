@@ -1,5 +1,6 @@
 
 # mbp-a1502-kiosk: start labwc on tty1
+# labwc のログは journal に出る: journalctl -b -t labwc
 if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ]; then
-  exec labwc
+  exec systemd-cat -t labwc labwc
 fi

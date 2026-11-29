@@ -1,13 +1,27 @@
 #!/bin/sh
 # labwc 起動時に実行される（~/.config/labwc/autostart）
 
+# 内蔵ディスプレイ（eDP）の表示倍率。Retina（2560x1600）は倍率 1 だと文字が小さすぎる
+for out in $(wlr-randr | awk '/^eDP/ {print $1}'); do
+  wlr-randr --output "$out" --scale __SCALE__
+done
+
+# スリープの直前に画面をロックする（蓋を開けたらパスワードを聞く）
+swayidle -w before-sleep 'swaylock -f -c 000000' lock 'swaylock -f -c 000000' &
+
 # 日本語入力
 fcitx5 -d --replace &
 
-# Chromium を常駐させる（閉じても 1 秒後に自動で再起動）
+# 起動時に開くページ（install.sh が書く）
+START_URL=https://remotedesktop.google.com/access
+[ -r "$HOME/.config/labwc/start-url" ] && read -r START_URL < "$HOME/.config/labwc/start-url"
+
+# Chromium を常駐させる（閉じても 1 秒後に自動で再起動）。
+# labwc が終了したらループも終える（残ると次の labwc で Chromium が二重に起動する）
+LABWC_PID="${LABWC_PID:-$PPID}"
 (
-  while true; do
-    chromium --start-maximized "__START_URL__"
+  while kill -0 "$LABWC_PID" 2>/dev/null; do
+    chromium --start-maximized "$START_URL"
     sleep 1
   done
 ) &

@@ -19,9 +19,9 @@
 | ブラウザ | Debian 公式の `chromium`（セキュリティ更新は Debian が配信） |
 | 日本語入力 | fcitx5 + Mozc |
 | 音 | PipeWire |
-| 動画 | VA-API（intel-media-va-driver）＋ h264ify 拡張 |
-| ログイン | tty1 で自動ログイン → labwc → Chromium を最大化で起動 |
-| 電源 | スリープしない。電源ボタン短押しでシャットダウン |
+| 動画 | VA-API（Haswell は i965、Broadwell は iHD）＋ YouTube を H.264 にする自前の拡張（h264only） |
+| ログイン | tty1 でパスワードだけを入力 → labwc → Chromium を最大化で起動 |
+| 電源 | 蓋を閉じたらスリープ、開けたら復帰。電源ボタン短押しでシャットダウン。電池が 2% でシャットダウン |
 
 ## セットアップ手順
 
@@ -50,20 +50,23 @@ sudo ./install.sh
 sudo reboot
 ```
 
-起動時に開くページを変えたい場合:
+起動時に開くページや、画面の表示倍率を変えたい場合:
 
 ```bash
-sudo START_URL=https://www.youtube.com ./install.sh
+sudo START_URL=https://www.youtube.com SCALE=2 ./install.sh
 ```
+
+`SCALE` は内蔵ディスプレイ（2560×1600）の倍率。既定の 1.75 で約 1463×914 相当（macOS の「1440×900」に近い）。
+2 にすると macOS の既定と同じ「1280×800 相当」で、文字がもう一回り大きくなる。
 
 US 配列の MacBook なら、実行前に `config/labwc/environment` と `config/fcitx5/profile` の
 `jp` を `us` に変える。
 
 ### 3. 初回起動後
 
-- **Wi-Fi**: ⌘+T でターミナルを開き、`nmtui` →「接続をアクティベートする」で SSID を選ぶ。
-- **h264ify 拡張を入れる**: Chrome ウェブストアで「h264ify」を検索して追加。
-  YouTube が VP9/AV1 ではなく H.264 で再生され、GPU でデコードされるので CPU とバッテリーが楽になる。
+- **Wi-Fi**: Ctrl+Alt+T でターミナルを開き、`nmtui` →「接続をアクティベートする」で SSID を選ぶ。
+- **YouTube の動画形式を確認**: 動画を右クリック →「詳細統計情報」の Codecs が `avc1` なら H.264（GPU でデコード）。
+  `install.sh` が入れる h264only 拡張が、YouTube に VP9/AV1 を使わせないようにしている（1440p / 4K は選べなくなる）。
 - **`chrome://gpu` を開く**: 「Video Decode」が *Hardware accelerated* になっているか確認。
   なっていなければ [docs/troubleshooting.md](docs/troubleshooting.md#動画がハードウェアデコードされない)。
 - **日本語入力**: かな → 日本語、英数 → 直接入力。効かなければ
@@ -75,13 +78,15 @@ US 配列の MacBook なら、実行前に `config/labwc/environment` と `confi
 
 | キー | 動作 |
 |---|---|
-| ⌘ + Enter | Chromium を再起動 |
-| ⌘ + T | ターミナル（foot）を開く |
-| ⌘ + Q | ウィンドウを閉じる |
+| Ctrl + Alt + T | ターミナル（foot）を開く。閉じるときは `exit` |
+| Ctrl + Alt + R | Chromium を再起動 |
+| Alt + Tab | Chromium とターミナルを切り替える |
 | Ctrl + Space | 入力メソッドの切り替え |
 | F1 / F2 | 画面の明るさ |
 | F10 / F11 / F12 | ミュート / 音量 |
 | 電源ボタン | シャットダウン |
+
+⌘ キーとの組み合わせは割り当てていない。Chrome リモートデスクトップ中の ⌘+Q・⌘+T などは、そのまま Mac に届く。
 
 ## 更新
 
@@ -105,17 +110,28 @@ ls /var/log/unattended-upgrades/
 install.sh                    セットアップ本体
 config/labwc/                 ~/.config/labwc/ に入るファイル
 config/fcitx5/                ~/.config/fcitx5/ に入るファイル（初回のみ）
-config/bash_profile.snippet   tty1 ログイン時に labwc を起動
+config/profile.snippet        ~/.profile に追記。tty1 ログイン時に labwc を起動
 system/                       /etc 以下に入るファイル
+extensions/h264only/          YouTube を H.264 で再生させる Chromium 拡張（/usr/share/chromium/extensions/ に入る）
 docs/background.md            この構成にした経緯
 docs/troubleshooting.md       スリープ・Wi-Fi・動画・日本語入力の対処
 ```
 
 ## 注意
 
-- 自動ログインなので、端末を開けば誰でも使える。家の中で使う前提。
-  Chrome リモートデスクトップの接続には PIN が要るので、つなぎ先は守られる。
-- スリープはしない設定。蓋を閉じても画面は消えないので、持ち歩くときは電源を切る。
+- 起動時にパスワードを聞く（ユーザー名は聞かない）。家の外に持ち出さないなら
+  `sudo AUTOLOGIN=1 ./install.sh` でパスワードなしの自動ログインにもできる。
+- スリープの直前に画面をロックするので、蓋を開けたらパスワードを入れる（swaylock）。
+- SSH は鍵認証だけ（`install.sh` を実行したときに `~/.ssh/authorized_keys` があれば）。
+  鍵がないうちはパスワード認証が残るので、`ssh-copy-id` で鍵を登録してから `install.sh` をもう一度実行する。
+- 使わないサービス（avahi-daemon・ModemManager・Bluetooth）は外している。
+  Bluetooth を使うときは `sudo apt install bluez` で入れ、以後は `sudo BLUETOOTH=1 ./install.sh` で実行する。
+- Chrome リモートデスクトップの接続には PIN が要るので、つなぎ先は守られる。
+  ただし接続時の「この端末では PIN を求めない」は**選ばない**（端末を開いた人なら誰でも Mac に入れてしまう）。
+- ディスクは暗号化していない。端末を盗まれると Google のログイン状態も持ち出されるので、
+  なくしたら Google アカウントの「デバイス」からこの端末をログアウトさせる。
+- 蓋を閉じるとスリープする（MacBookPro11,1 で、画面・Wi-Fi が戻ることを確認済み）。
+  スリープ中も電池は少しずつ減るので、長く使わないときは電源ボタンでシャットダウンする。
 
 ## ライセンス
 

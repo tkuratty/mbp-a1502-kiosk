@@ -16,29 +16,36 @@
     <windowRule identifier="chromium*" serverDecoration="no">
       <action name="Maximize" />
     </windowRule>
+    <!-- アプリとしてインストールしたサイト（Chrome リモートデスクトップなど）のウィンドウ -->
+    <windowRule identifier="chrome-*" serverDecoration="no">
+      <action name="Maximize" />
+    </windowRule>
+    <windowRule identifier="crx_*" serverDecoration="no">
+      <action name="Maximize" />
+    </windowRule>
   </windowRules>
 
   <keyboard>
-    <!-- Super = Mac の command キー -->
-    <keybind key="W-Return">
-      <action name="Execute" command="pkill -x chromium" />
-    </keybind>
-    <keybind key="W-t">
+    <!--
+      ⌘（Super）との組み合わせは使わない。Chrome リモートデスクトップで Mac を操作するときに
+      ⌘+Q や ⌘+T が手元で横取りされないように、Mac でまず使わない Ctrl+Alt（control+option）にしている
+    -->
+    <keybind key="C-A-t">
       <action name="Execute" command="foot" />
     </keybind>
-    <keybind key="W-q">
-      <action name="Close" />
+    <keybind key="C-A-r">
+      <action name="Execute" command="pkill -x chromium" />
     </keybind>
     <keybind key="A-Tab">
       <action name="NextWindow" />
     </keybind>
 
-    <!-- 明るさ（F1 / F2） -->
+    <!-- 明るさ（F1 / F2）。-n で 0（バックライト消灯）まで下げない -->
     <keybind key="XF86MonBrightnessUp">
       <action name="Execute" command="brightnessctl set 5%+" />
     </keybind>
     <keybind key="XF86MonBrightnessDown">
-      <action name="Execute" command="brightnessctl set 5%-" />
+      <action name="Execute" command="brightnessctl -n set 5%-" />
     </keybind>
 
     <!-- キーボードバックライト（F5 / F6） -->

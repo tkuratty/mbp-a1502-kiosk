@@ -22,10 +22,19 @@ jobs:
       - name: shellcheck
         run: |
           shellcheck --version
-          shellcheck -s bash install.sh config/labwc/autostart system/chromium-kiosk-flags
+          # 方言は各ファイルの shebang / shellcheck directive に任せる（-s で上書きしない）
+          shellcheck install.sh config/labwc/autostart system/chromium-kiosk-flags
+          # ~/.profile に追記される断片。~/.profile は sh として読まれる
+          shellcheck -s sh config/profile.snippet
 
       - name: bash syntax
-        run: bash -n install.sh
+        run: |
+          bash -n install.sh
+          sh -n config/labwc/autostart
+          sh -n config/profile.snippet
 
       - name: XML syntax (labwc rc.xml)
         run: python3 -c "import xml.dom.minidom as m; m.parse('config/labwc/rc.xml')"
+
+      - name: JSON syntax (Chromium extension manifest)
+        run: python3 -m json.tool extensions/h264only/manifest.json > /dev/null
