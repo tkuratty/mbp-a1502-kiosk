@@ -1,0 +1,4 @@
+# /etc/initramfs-tools/conf.d/mbp-kiosk
+# initramfs には、この Mac の起動に要るカーネルモジュールだけを入れる（既定の most は約 54 MB）。
+# 小さくなるぶん、GRUB の読み込みと展開が速くなる。ディスクを別の機種に載せ替えたら most に戻す。
+MODULES=dep

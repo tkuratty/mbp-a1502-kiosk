@@ -1,0 +1,4 @@
+// /etc/apt/apt.conf.d/90mbp-kiosk-no-recommends
+// 推奨パッケージ（Recommends）を自動では入れない。必要なものは install.sh の PKGS に明示している。
+// 推奨パッケージも入れたいときは: sudo apt install --install-recommends <パッケージ>
+APT::Install-Recommends "false";

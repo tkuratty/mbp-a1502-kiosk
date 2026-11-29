@@ -31,7 +31,7 @@ id "$KIOSK_USER" >/dev/null 2>&1 || die "ユーザー $KIOSK_USER が存在し�
 KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
 as_user() { sudo -u "$KIOSK_USER" "$@"; }
 
-APT_INSTALL=(apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+APT_INSTALL=(apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 # 端末から実行しても途中で質問や needrestart の画面が出て止まらないようにする
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
 
@@ -48,6 +48,8 @@ if [[ -f /etc/apt/sources.list ]]; then
   sed -i -E '/^deb(-src)? +(http|https)/ s/ main( .*)?$/ main contrib non-free non-free-firmware/' \
     /etc/apt/sources.list
 fi
+log "推奨パッケージ（Recommends）を自動では入れない"
+install -m 644 "$REPO_DIR/system/apt-no-recommends" /etc/apt/apt.conf.d/90mbp-kiosk-no-recommends
 apt-get update
 
 # ---------------------------------------------------------------------------
@@ -58,29 +60,36 @@ apt-get full-upgrade -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--
 
 # ---------------------------------------------------------------------------
 log "パッケージをインストール"
+# 推奨パッケージは入れないので、要るものはここにすべて書く。
 PKGS=(
-  # GUI 最小構成
+  # GUI 最小構成（xwayland は labwc が必要とする。X11 のアプリが接続したときだけ起動する）
   labwc foot dbus-user-session xwayland wlr-randr
   # 画面ロック（スリープの直前にロックし、復帰したらパスワードを聞く）
   swaylock swayidle
   # ブラウザ（Debian 公式。H.264 の GPU デコードは libavcodec 経由の VA-API で行う）
   firefox-esr firefox-esr-l10n-ja libavcodec61
-  # 日本語入力・フォント
-  fcitx5 fcitx5-mozc fcitx5-config-qt fonts-noto-cjk fonts-noto-color-emoji
-  # 音
-  pipewire-audio wireplumber
+  # 日本語入力・フォント（Firefox と foot は Wayland の text-input-v3 でつながるので、
+  # GTK / Qt 用のフロントエンドや設定画面（Qt 一式）は入れない）
+  fcitx5 fcitx5-mozc fonts-noto-cjk fonts-noto-color-emoji
+  # 音（rtkit は PipeWire の音切れ防止、alsa-*-conf は音声デバイスの設定）
+  pipewire-audio wireplumber rtkit alsa-ucm-conf alsa-topology-conf
   # 動画のハードウェアデコード
   #   iHD: Broadwell 以降（Early 2015 / Iris 6100）
   #   i965: Haswell（Late 2013・Mid 2014 / Iris 5100）。libva が iHD → i965 の順に試す
   intel-media-va-driver i965-va-driver vainfo
-  # 画面の明るさ・電池（残りわずかで自動シャットダウン）・デバッグ用
-  brightnessctl upower wev
+  # 画面の明るさ（brightness-udev は video グループで変えられるようにする）・電池・デバッグ用
+  brightnessctl brightness-udev upower wev
+  # GTK のアプリ（Firefox のファイル選択など）に要る設定とアイコン
+  gsettings-desktop-schemas librsvg2-common
   # ファームウェア
   firmware-misc-nonfree firmware-brcm80211
   # 自動セキュリティ更新
   unattended-upgrades needrestart
-  # ネットワーク（Wi-Fi は nmtui で設定）
-  network-manager
+  # ネットワーク（Wi-Fi は nmtui で設定。wpasupplicant・wireless-regdb は Wi-Fi に、polkitd は
+  # 一般ユーザーが nmtui で接続するのに要る。network-manager-l10n は nmtui を日本語にする）
+  network-manager wpasupplicant wireless-regdb polkitd network-manager-l10n
+  # セキュリティ・起動まわり（AppArmor、GRUB の更新に要る efibootmgr、ログイン記録）
+  apparmor efibootmgr libpam-wtmpdb
   # その他
   git curl ca-certificates pciutils
 )
@@ -165,19 +174,46 @@ install -m 644 "$REPO_DIR/system/firefox-policies.json" /etc/firefox/policies/po
 log "自動セキュリティ更新を有効化"
 install -m 644 "$REPO_DIR/system/20auto-upgrades" /etc/apt/apt.conf.d/20auto-upgrades
 
-log "起動メニュー（GRUB）の待ち時間を短くする"
+log "起動メニュー（GRUB）を待たずに起動する"
 install -d /etc/default/grub.d
 install -m 644 "$REPO_DIR/system/grub-kiosk.cfg" /etc/default/grub.d/kiosk.cfg
 update-grub
+grep -E "^[[:space:]]*set timeout" /boot/grub/grub.cfg || true
 
 log "使わないサービスを外す"
 # 推奨パッケージとして入るが、この端末では使わない:
 #   avahi-daemon  mDNS。LAN に向けて待ち受ける（攻撃面になる）
 #   modemmanager  携帯回線のモデム用
 #   bluez         Bluetooth（BLUETOOTH=1 のときは残す）
-UNUSED=(avahi-daemon modemmanager)
+# 以前のバージョンやインストーラーが入れたが、いまは使わない:
+#   fcitx5-config-qt      fcitx5 の設定画面（Qt 一式を引き込む。設定ファイルを配っている）
+#   ifupdown dhcpcd-base  ネットワークは NetworkManager が管理する（loopback は systemd が上げる）
+UNUSED=(avahi-daemon modemmanager fcitx5-config-qt ifupdown dhcpcd-base)
 [[ "${BLUETOOTH:-0}" == 1 ]] || UNUSED+=(bluez)
 apt-get purge -y "${UNUSED[@]}"
+
+log "推奨パッケージとして入っていた、使わないものを外す"
+# 上の PKGS に書いたもの（と、その依存）だけを残す
+apt-get autoremove --purge -y -o APT::AutoRemove::RecommendsImportant=false \
+  -o APT::AutoRemove::SuggestsImportant=false
+
+log "起動を待たせているものを外す"
+# /boot/efi（EFI システムパーティション）は GRUB を更新するときにしか使わないので、
+# 起動時には fsck もマウントもせず、使うときだけマウントする（ふだんはマウントしないので停電にも強い）
+if awk '$1 !~ /^#/ && $2 == "/boot/efi" && $4 !~ /x-systemd\.automount/ { found = 1 } END { exit !found }' /etc/fstab; then
+  [[ -e /etc/fstab.orig ]] || cp -a /etc/fstab /etc/fstab.orig
+  awk 'BEGIN { OFS = "\t" } $1 !~ /^#/ && $2 == "/boot/efi" && $4 !~ /x-systemd\.automount/ {
+         $4 = $4 ",noauto,x-systemd.automount,x-systemd.idle-timeout=60" } { print }' \
+    /etc/fstab > /etc/fstab.new
+  mv /etc/fstab.new /etc/fstab
+  systemctl daemon-reload
+fi
+# binfmt_misc（Python の .pyc などを直接実行する仕組み）は使わない。起動時に 0.5 秒ほどかかる
+systemctl mask systemd-binfmt.service >/dev/null
+
+log "initramfs を小さくする（この Mac に要るモジュールだけ）"
+install -m 644 "$REPO_DIR/system/initramfs-kiosk" /etc/initramfs-tools/conf.d/mbp-kiosk
+update-initramfs -u -k all
 
 log "SSH は鍵認証だけにする"
 if [[ -s "$KIOSK_HOME/.ssh/authorized_keys" ]]; then

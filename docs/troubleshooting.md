@@ -115,7 +115,8 @@ Haswell 用の i965 ドライバではこれが失敗し、CPU でのデコー�
 
 何も表示されない場合はキーが OS に届いていないので、Ctrl+Space で切り替える。
 
-GUI で設定したい場合は `fcitx5-configtool` を Ctrl+Alt+T のターミナルから起動する。
+GUI で設定したい場合は `sudo apt install fcitx5-config-qt` で設定画面を入れ（Qt 一式が入るので、この構成では外している）、
+Ctrl+Alt+T のターミナルから `fcitx5-configtool` を起動する。
 
 ## 日本語が入力できない（Firefox）
 
