@@ -137,6 +137,8 @@ YouTube の再生画面では、F（全画面）、K またはスペース（再
 
 ### Chrome リモートデスクトップで Mac を操作しているとき
 
+- **全画面にする: fn + F11**（もう一度押すと戻る）。Firefox ごと全画面になるので、Esc も Mac に届く。
+  リモートデスクトップの右端のメニューにある「全画面表示」は、Esc で全画面が解除されてしまう。
 - ⌘ を使うショートカット（⌘ + C / V、⌘ + Tab、⌘ + Q、⌘ + Space など）は、そのまま Mac に届く。
 - 日本語は Mac 側の入力ソースで入力する。
 - control + option + T / R、option + Tab、最上段のキー（明るさ・音量）は、この端末側で処理されるので Mac には届かない。
@@ -167,6 +169,10 @@ ls /var/log/unattended-upgrades/
 ```
 
 このリポジトリの設定を変えたら、`git pull` してから `sudo ./install.sh` を再実行すればよい（何度実行しても同じ状態になる）。
+
+推奨パッケージ（Recommends）は自動では入れない設定にしている（`/etc/apt/apt.conf.d/90mbp-kiosk-no-recommends`）。
+何かを足すときに推奨パッケージも入れたい場合は `sudo apt install --install-recommends <パッケージ>`。
+なお `install.sh` を再実行すると、`install.sh` に書いていない推奨パッケージは外れる（手で入れたパッケージは残る）。
 ただし `~/.config/fcitx5/` の設定は、すでにあるときは上書きしない。
 
 ## ファイル構成

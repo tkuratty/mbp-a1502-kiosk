@@ -9,8 +9,9 @@ done
 # スリープの直前に画面をロックする（蓋を開けたらパスワードを聞く）
 swayidle -w before-sleep 'swaylock -f -c 000000' lock 'swaylock -f -c 000000' &
 
-# 日本語入力
-fcitx5 -d --replace &
+# 日本語入力。DISPLAY を外して起動し、X11（Xwayland）に接続させない
+# （接続すると、使っていない Xwayland が起動して 80 MB ほど使う）
+env -u DISPLAY fcitx5 -d --replace &
 
 # 起動時に開くページ（install.sh が書く）
 START_URL=https://remotedesktop.google.com/access
