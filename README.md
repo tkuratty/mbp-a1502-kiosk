@@ -11,6 +11,8 @@
 - セキュリティ更新は自動（unattended-upgrades）
 
 なぜ ChromeOS Flex をやめてこの構成にしたかは [docs/background.md](docs/background.md) を参照。
+作るまでにつまずいたところ（Wi-Fi、Retina、Haswell での動画、タブの復元など）は紹介記事にまとめた:
+[古い MacBook Pro を「速くて安全な」リモートデスクトップ端末にした（Zenn）](https://zenn.dev/ratty1234/articles/dd823d75d69711)
 
 ## 構成
 
