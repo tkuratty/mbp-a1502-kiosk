@@ -23,7 +23,8 @@ jobs:
         run: |
           shellcheck --version
           # 方言は各ファイルの shebang / shellcheck directive に任せる（-s で上書きしない）
-          shellcheck install.sh config/labwc/autostart config/labwc/close-firefox-on-shutdown
+          shellcheck install.sh config/labwc/autostart config/labwc/close-firefox-on-shutdown \
+            system/grub-09-kiosk tools/set-grub-password
           # ~/.profile に追記される断片。~/.profile は sh として読まれる
           shellcheck -s sh config/profile.snippet
 

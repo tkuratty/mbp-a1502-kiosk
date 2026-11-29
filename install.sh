@@ -91,8 +91,8 @@ PKGS=(
   # ネットワーク（Wi-Fi は nmtui で設定。wpasupplicant・wireless-regdb は Wi-Fi に、polkitd は
   # 一般ユーザーが nmtui で接続するのに要る。network-manager-l10n は nmtui を日本語にする）
   network-manager wpasupplicant wireless-regdb polkitd network-manager-l10n
-  # セキュリティ・起動まわり（AppArmor、GRUB の更新に要る efibootmgr、ログイン記録）
-  apparmor efibootmgr libpam-wtmpdb
+  # セキュリティ・起動まわり（AppArmor、ファイアウォール、GRUB の更新に要る efibootmgr、ログイン記録）
+  apparmor nftables efibootmgr libpam-wtmpdb
   # その他
   git curl ca-certificates pciutils
 )
@@ -182,6 +182,8 @@ install -m 644 "$REPO_DIR/system/20auto-upgrades" /etc/apt/apt.conf.d/20auto-upg
 log "起動メニュー（GRUB）を待たずに起動する"
 install -d /etc/default/grub.d
 install -m 644 "$REPO_DIR/system/grub-kiosk.cfg" /etc/default/grub.d/kiosk.cfg
+# ふだんの起動に使う項目（パスワードなしで起動できる。tools/set-grub-password で GRUB にパスワードを付けても）
+install -m 755 "$REPO_DIR/system/grub-09-kiosk" /etc/grub.d/09_mbp_kiosk
 update-grub
 grep -E "^[[:space:]]*set timeout" /boot/grub/grub.cfg || true
 
@@ -221,6 +223,12 @@ systemctl mask systemd-binfmt.service >/dev/null
 log "initramfs を小さくする（この Mac に要るモジュールだけ）"
 install -m 644 "$REPO_DIR/system/initramfs-kiosk" /etc/initramfs-tools/conf.d/mbp-kiosk
 update-initramfs -u -k all
+
+log "ファイアウォール（外からの接続は、家の LAN からの SSH だけ）"
+install -m 755 "$REPO_DIR/system/nftables.conf" /etc/nftables.conf
+nft -c -f /etc/nftables.conf   # 文法を確かめてから
+systemctl enable nftables.service >/dev/null 2>&1
+nft -f /etc/nftables.conf
 
 log "SSH は鍵認証だけにする"
 if [[ -s "$KIOSK_HOME/.ssh/authorized_keys" ]]; then

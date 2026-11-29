@@ -146,6 +146,24 @@ wpctl set-default <ID>
 - ロックをかけられなかったときは、何も起動せずにセッションを終える（ロックされていない画面を出さない）。
   `journalctl -b -t labwc` で swaylock のエラーを見る。
 
+## GRUB のパスワードを忘れた・前のカーネルで起動したい
+
+- ふだんの起動は「Debian GNU/Linux (kiosk)」の項目で、パスワードは聞かない。
+- 前のカーネル（Advanced options）で起動するときと、起動の設定を書き換えるときは、
+  GRUB のユーザー名 `admin` とパスワードが要る。
+- メニューを出すときは Esc を押し続け、**メニューが出たらすぐ離す**。押したままにすると、「Enter username:」の入力が
+  押しっぱなしの Esc で取り消され続け、固まったように見える（MacBookPro11,1 で確認。離してから操作すれば入力できる）。
+  固まったら、電源ボタンの長押しで切って入れ直せば、ふだんどおり起動する。
+- 起動メニューから戻せないとき・パスワードを忘れたときは、USB メモリの Debian（インストーラーの「レスキューモード」）で起動し、
+  ディスクの / をマウントしてシェルを開き、`rm /etc/grub.d/01_mbp_kiosk_password && update-grub` を実行する。
+  もう一度付けるときは `sudo ./tools/set-grub-password`。
+
+## SSH がつながらない（家の外から・別のネットワークから）
+
+ファイアウォール（`/etc/nftables.conf`）で、SSH はプライベートアドレス（192.168.x.x など）とリンクローカルからだけ受け付けている。
+ほかから入れたいときは `/etc/nftables.conf` の SSH の行を直して `sudo systemctl restart nftables`。
+いま効いているルールは `sudo nft list ruleset` で見られる。
+
 ## 前回のタブが戻らない
 
 - 電源ボタン（短押し）や `systemctl poweroff` で切ると、`~/.config/labwc/close-firefox-on-shutdown` が

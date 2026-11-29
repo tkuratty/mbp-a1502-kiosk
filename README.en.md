@@ -88,6 +88,8 @@ Options are passed as environment variables (for example `sudo KEYBOARD=us SCALE
   Because a Firefox policy is installed (`/etc/firefox/policies/policies.json`), Firefox says it is
   "managed by your organization"; nothing is managed remotely.
 - **Prime Video / Netflix**: Firefox downloads Widevine the first time; wait a moment before playing.
+- **GRUB password (recommended)**: `sudo ./tools/set-grub-password`, so nobody can edit the boot entry to skip the
+  lock screen. Normal boots do not ask for it. GRUB treats the keyboard as US layout, so use letters and digits only.
 - **Chrome Remote Desktop**: sign in to Google and pick the computer to connect to.
 
 ## Keyboard shortcuts
@@ -108,7 +110,7 @@ The MacBook's **control** and **option** keys are Linux's Ctrl and Alt.
 | Power button, short press | Shut down (Firefox saves its tabs first) |
 | Power button, long press | Force power off (only if frozen) |
 | Hold option at power on | Choose the boot disk |
-| Hold Esc at power on | Show the GRUB menu |
+| Hold Esc at power on, release it when the menu appears | Show the GRUB menu (with a GRUB password set, editing or other entries ask for user `admin` and that password) |
 | control + option + fn + F2 / F1 | Switch to a text console (tty2) and back |
 
 Firefox on Linux uses **control** where macOS uses ⌘ (control + C / V, control + L, control + T / W, and so on).
@@ -125,6 +127,9 @@ To add a package together with its recommendations: `sudo apt install --install-
   lock is in place. Firefox therefore loads your tabs (and goes online) before you unlock.
   A wrong password costs about 3 seconds.
 - SSH accepts keys only if `~/.ssh/authorized_keys` exists when `install.sh` runs; otherwise password login stays on.
+- A firewall (nftables, `/etc/nftables.conf`) accepts only SSH from the local network.
+- With a GRUB password (`tools/set-grub-password`), editing a boot entry (e.g. `init=/bin/bash`) and booting an older
+  kernel require the password; the normal boot entry (`09_mbp_kiosk`) stays password-free.
 - avahi-daemon, ModemManager and Bluetooth are removed.
 - In Chrome Remote Desktop, do **not** choose "don't ask for a PIN on this device", or anyone who opens the
   laptop can reach your Mac.
