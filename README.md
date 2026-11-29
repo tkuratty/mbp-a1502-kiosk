@@ -86,6 +86,8 @@ sudo reboot
 - **Prime Video・Netflix**: 初回は Firefox が DRM（Widevine）を自動でダウンロードする。少し待ってから再生する。
 - **日本語入力**: かな → 日本語、英数 → 直接入力。効かなければ
   [docs/troubleshooting.md](docs/troubleshooting.md#英数かなキーが効かない)。
+- **GRUB のパスワード（おすすめ）**: `sudo ./tools/set-grub-password`。起動の設定を書き換えてロック画面を飛ばされないようにする
+  （ふだんの起動では聞かない）。GRUB の画面は US 配列として扱われるので、パスワードは英字と数字だけにする。
 - **Chrome リモートデスクトップ**: Google にログインしてつなぎ先を選ぶ。
   接続中の日本語入力はつなぎ先（Mac）の IME が受け持つ。
 
@@ -162,7 +164,7 @@ YouTube の再生画面では、F（全画面）、K またはスペース（再
 | いつ | キー | 動作 |
 |---|---|---|
 | 電源を入れた直後 | option を押し続ける | 起動ディスクを選ぶ（USB メモリから起動するとき） |
-| 電源を入れた直後 | Esc を押し続ける | 起動メニュー（GRUB）を出す（前のカーネルで起動したいとき） |
+| 電源を入れた直後 | Esc を押し続ける | 起動メニュー（GRUB）を出す（前のカーネルで起動したいとき）。GRUB にパスワードを付けていれば、ユーザー名 `admin` とそのパスワードを聞かれる |
 | 電源を入れたあとのロック画面 | パスワード → return | 解除すると、裏で読み込んでいた Firefox がすぐに使える |
 | 蓋を開けたときのロック画面 | パスワード → return | もとの画面に戻る |
 | 画面が固まったとき | control + option + fn + F2 | 文字だけの画面（tty2）に切り替える。ユーザー名とパスワードでログインして調べられる |
@@ -200,6 +202,7 @@ config/profile.snippet        ~/.profile に追記。tty1 ログイン時に lab
 system/                       /etc 以下に入るファイル
 docs/background.md            この構成にした経緯
 docs/troubleshooting.md       スリープ・Wi-Fi・動画・日本語入力の対処
+tools/set-grub-password       GRUB にパスワードを付ける（sudo で実行）
 .github/ISSUE_TEMPLATE/       動作報告・不具合報告のテンプレート
 ```
 
@@ -212,6 +215,9 @@ docs/troubleshooting.md       スリープ・Wi-Fi・動画・日本語入力の
 - スリープの直前に画面をロックするので、蓋を開けたらパスワードを入れる（swaylock）。
 - SSH は鍵認証だけ（`install.sh` を実行したときに `~/.ssh/authorized_keys` があれば）。
   鍵がないうちはパスワード認証が残るので、`ssh-copy-id` で鍵を登録してから `install.sh` をもう一度実行する。
+- ファイアウォール（nftables、`/etc/nftables.conf`）で、外からの接続は家の LAN からの SSH だけを受け付ける。
+- GRUB にパスワードを付けると（`tools/set-grub-password`）、起動の設定の書き換え（`init=/bin/bash` など）と
+  前のカーネルでの起動にパスワードが要る。ふだんの起動は `09_mbp_kiosk` の項目でパスワードなしのまま。
 - 使わないサービス（avahi-daemon・ModemManager・Bluetooth）は外している。
   Bluetooth を使うときは `sudo apt install bluez` で入れ、以後は `sudo BLUETOOTH=1 ./install.sh` で実行する。
 - Chrome リモートデスクトップの接続には PIN が要るので、つなぎ先は守られる。

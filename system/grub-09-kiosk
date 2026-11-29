@@ -1,0 +1,21 @@
+#!/bin/sh
+# /etc/grub.d/09_mbp_kiosk（install.sh が置く。update-grub がこれを実行して grub.cfg を作る）
+#
+# ふだんの起動に使う項目（メニューでは「Debian GNU/Linux (kiosk)」）。/vmlinuz と /initrd.img（カーネルを更新するたびに最新を指し直すリンク）で起動する。
+# 10_linux（Debian の項目）より前にあるので、GRUB_DEFAULT=0 でこれが選ばれる。
+# --unrestricted なので、GRUB にパスワードを設定しても（tools/set-grub-password）、この項目はパスワードなしで起動する。
+# Debian の項目（前のカーネルなど）で起動するときと、起動の設定を書き換えるときはパスワードが要る。
+set -e
+
+# shellcheck source=/dev/null
+. /usr/share/grub/grub-mkconfig_lib
+
+ROOT_DEVICE="$(${grub_probe:-grub-probe} --target=device /)"
+ROOT_UUID="$(${grub_probe:-grub-probe} --device "${ROOT_DEVICE}" --target=fs_uuid)"
+
+echo "menuentry 'Debian GNU/Linux (kiosk)' --unrestricted --class debian --class gnu-linux --class gnu --class os \$menuentry_id_option 'mbp-kiosk' {"
+echo "	insmod gzio"
+prepare_grub_to_access_device "${ROOT_DEVICE}" | sed 's/^/	/'
+echo "	linux /vmlinuz root=UUID=${ROOT_UUID} ro ${GRUB_CMDLINE_LINUX} ${GRUB_CMDLINE_LINUX_DEFAULT}"
+echo "	initrd /initrd.img"
+echo "}"
