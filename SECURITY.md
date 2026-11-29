@@ -22,4 +22,4 @@ This is a personal, best-effort project. There is no guaranteed response time.
 
 Machines set up with this repository receive Debian security updates
 automatically through `unattended-upgrades`. Only official Debian repositories
-are used.
+are used (the browser is Debian's `firefox-esr`).

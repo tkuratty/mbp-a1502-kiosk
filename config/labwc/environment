@@ -3,5 +3,5 @@
 # キーボード配列: JIS の MacBook なら jp、US 配列なら us にする
 XKB_DEFAULT_LAYOUT=jp
 
-# fcitx5（XWayland で動くアプリ向け。Chromium は Wayland ネイティブで動く）
+# fcitx5（XWayland で動くアプリ向け。Firefox は Wayland ネイティブで動く）
 XMODIFIERS=@im=fcitx

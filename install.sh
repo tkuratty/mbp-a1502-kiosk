@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mbp-a1502-kiosk: Debian 13 (trixie) 最小構成 + labwc + Chromium のキオスク端末化
+# mbp-a1502-kiosk: Debian 13 (trixie) 最小構成 + labwc + Firefox ESR のキオスク端末化
 #
 # 使い方:  sudo ./install.sh [ユーザー名]
 #   ユーザー名を省略すると sudo を実行したユーザー（$SUDO_USER）を使う。
@@ -29,6 +29,7 @@ id "$KIOSK_USER" >/dev/null 2>&1 || die "ユーザー $KIOSK_USER が存在し�
 [[ "$START_URL" =~ ^https?://[^[:space:]]+$ ]] || die "START_URL は http:// か https:// で始まる URL にしてください: $START_URL"
 [[ "$SCALE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "SCALE は数値にしてください（例: 1.75, 2）: $SCALE"
 KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
+as_user() { sudo -u "$KIOSK_USER" "$@"; }
 
 APT_INSTALL=(apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 # 端末から実行しても途中で質問や needrestart の画面が出て止まらないようにする
@@ -62,8 +63,8 @@ PKGS=(
   labwc foot dbus-user-session xwayland wlr-randr
   # 画面ロック（スリープの直前にロックし、復帰したらパスワードを聞く）
   swaylock swayidle
-  # ブラウザ（chromium-l10n はメニューなどを日本語にする）
-  chromium chromium-l10n
+  # ブラウザ（Debian 公式。H.264 の GPU デコードは libavcodec 経由の VA-API で行う）
+  firefox-esr firefox-esr-l10n-ja libavcodec61
   # 日本語入力・フォント
   fcitx5 fcitx5-mozc fcitx5-config-qt fonts-noto-cjk fonts-noto-color-emoji
   # 音
@@ -84,6 +85,18 @@ PKGS=(
   git curl ca-certificates pciutils
 )
 "${APT_INSTALL[@]}" "${PKGS[@]}"
+
+log "以前のバージョンが入れた Debian の chromium を外す"
+rm -f /etc/chromium.d/kiosk-flags
+rm -rf /usr/share/chromium/extensions/h264only
+OLD_CHROMIUM=()
+for p in chromium chromium-common chromium-l10n chromium-sandbox; do
+  if dpkg -s "$p" >/dev/null 2>&1; then OLD_CHROMIUM+=("$p"); fi
+done
+if [[ ${#OLD_CHROMIUM[@]} -gt 0 ]]; then
+  apt-get purge -y "${OLD_CHROMIUM[@]}"
+fi
+rmdir --ignore-fail-on-non-empty /etc/chromium.d /usr/share/chromium/extensions /usr/share/chromium 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
 log "Wi-Fi チップを確認"
@@ -140,16 +153,14 @@ log "電池が残りわずか（2%）になったらシャットダウン"
 # 既定の HybridSleep はハイバネーションを使う。この機種では試していないので、確実な PowerOff にする
 sed -i -E 's/^CriticalPowerAction=.*/CriticalPowerAction=PowerOff/' /etc/UPower/UPower.conf
 
-log "Chromium の起動フラグ"
-install -d /etc/chromium.d
-install -m 644 "$REPO_DIR/system/chromium-kiosk-flags" /etc/chromium.d/kiosk-flags
-
-log "YouTube を H.264 で再生させる拡張（h264only）"
-# Debian の chromium は /usr/share/chromium/extensions/ の拡張を自動で読み込む。
-# root 所有の場所に置くので、ユーザー側からは書き換えられない。
-install -d /usr/share/chromium/extensions/h264only
-install -m 644 "$REPO_DIR/extensions/h264only/manifest.json" "$REPO_DIR/extensions/h264only/h264only.js" \
-  /usr/share/chromium/extensions/h264only/
+log "Firefox の設定（ポリシー）"
+# - YouTube に VP9 / AV1 を使わせず、GPU でデコードできる H.264 を選ばせる
+# - GPU でのデコード（VA-API）を有効にする（Haswell の i965 でも動くことを確認済み）
+# - DRM（Widevine）を有効にする（Prime Video・Netflix 用。Firefox が初回に自動でダウンロードする）
+# - テレメトリと Firefox Studies（実験的な機能の配信）を止める
+# Debian の firefox-esr はシステム全体のポリシーを /etc/firefox/policies/ から読む
+install -d /etc/firefox/policies
+install -m 644 "$REPO_DIR/system/firefox-policies.json" /etc/firefox/policies/policies.json
 
 log "自動セキュリティ更新を有効化"
 install -m 644 "$REPO_DIR/system/20auto-upgrades" /etc/apt/apt.conf.d/20auto-upgrades
@@ -188,7 +199,6 @@ log "$KIOSK_USER のユーザー設定を配置"
 # 入力デバイスは labwc が logind 経由で開くので input グループは不要。
 usermod -aG video "$KIOSK_USER"
 
-as_user() { sudo -u "$KIOSK_USER" "$@"; }
 as_user install -d "$KIOSK_HOME/.config/labwc" "$KIOSK_HOME/.config/fcitx5"
 
 for f in rc.xml environment; do
@@ -223,13 +233,13 @@ fi
 log "完了"
 cat <<EOF
 
-  再起動すると、$KIOSK_USER のパスワードを聞かれます。入れると Chromium が全画面で起動します。
+  再起動すると、$KIOSK_USER のパスワードを聞かれます。入れると Firefox が全画面で起動します。
     sudo reboot
 
   起動後にやること（README の「初回起動後」を参照）:
     - Wi-Fi: Ctrl+Alt+T でターミナルを開いて nmtui
-    - chrome://gpu で Video Decode が Hardware accelerated か確認
+    - YouTube の「詳細統計情報」で Codecs が avc1 か確認
     - 英数／かなキーで日本語入力が切り替わるか確認（だめなら foot で wev）
 
-  ショートカット: Ctrl+Alt+T = ターミナル / Ctrl+Alt+R = Chromium 再起動
+  ショートカット: Ctrl+Alt+T = ターミナル / Ctrl+Alt+R = Firefox 再起動
 EOF

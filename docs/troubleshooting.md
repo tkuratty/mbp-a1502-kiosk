@@ -86,18 +86,25 @@ NetworkManager で管理したい場合はそのファイルから該当の行�
 vainfo   # H264 の VLD が並んでいれば GPU 側は OK
 ```
 
-- `chrome://gpu` で「Video Decode」を確認する。
-- Chromium のハードウェアデコード用フラグは、バージョンでよく名前が変わる。
-  効かないときは `/etc/chromium.d/kiosk-flags` の `--enable-features=` を、
-  そのバージョンで有効な名前に直す（`chrome://flags` で "video decode" を検索）。
-- YouTube は何もしないと VP9/AV1 になり、この GPU ではハードウェアデコードできない。
-  `install.sh` が `/usr/share/chromium/extensions/h264only` に入れる拡張で H.264 にしている。
-  `chrome://extensions` に h264only が出ているか、動画の「詳細統計情報」の Codecs が `avc1` かを確認する。
+- Firefox の `about:support` の「メディア」→「コーデックのサポート情報」で、H264 が「ハードウェアデコード」になっているか確認する。
+- YouTube は何もしないと VP9 / AV1 になり、この GPU ではハードウェアデコードできない。
+  `install.sh` が入れる Firefox のポリシー（`/etc/firefox/policies/policies.json`）で VP9 / AV1 を止めている。
+  `about:policies` にポリシーが出ているか、動画の「詳細統計情報」の Codecs が `avc1` かを確認する。
 - GPU ドライバは 2 つ入れてある。Early 2015（Broadwell）は `intel-media-va-driver`（iHD）、
   Late 2013 / Mid 2014（Haswell）は `i965-va-driver` が使われる（libva が iHD → i965 の順に試す）。
   `vainfo` の 1 行目近くの `Driver version` でどちらが使われているか分かる。
-  Broadwell で iHD がうまくいかない場合は、`/etc/chromium.d/kiosk-flags` に
-  `export LIBVA_DRIVER_NAME=i965` を足して試す。
+- Prime Video などの DRM 付きの動画は、どの機種でも CPU でデコードされる（Linux の Widevine の制約）。
+
+**Chrome / Chromium を使わない理由**: Late 2013 / Mid 2014（Haswell）では、Chrome と Chromium は GPU でデコードできない
+（設定では直らない）。Chrome の VA-API は、デコード前の GPU のメモリを書き出す（`vaExportSurfaceHandle`）方式だけになっていて、
+Haswell 用の i965 ドライバではこれが失敗し、CPU でのデコードに切り替わる
+（ログに `vaExportSurfaceHandle failed, VA error: invalid VASurfaceID` が出る）。
+実機（MacBookPro11,1）で YouTube（720p60 の H.264）を全画面で再生したときの比較:
+
+| ブラウザ | CPU（ブラウザ全体） | CPU 温度 |
+|---|---|---|
+| Chrome 158 | 約 145%（デコードする renderer が 100%） | 95〜99℃、ファン全開 |
+| Firefox ESR 153 | 約 40%（デコードする RDD は 3%） | 1 分で 91℃ → 79℃ まで下がった |
 
 ## 英数／かなキーが効かない
 
@@ -110,11 +117,10 @@ vainfo   # H264 の VLD が並んでいれば GPU 側は OK
 
 GUI で設定したい場合は `fcitx5-configtool` を Ctrl+Alt+T のターミナルから起動する。
 
-## 日本語が入力できない（Chromium）
+## 日本語が入力できない（Firefox）
 
-- `/etc/chromium.d/kiosk-flags` に `--enable-wayland-ime` が入っているか確認。
 - `pgrep fcitx5` で fcitx5 が動いているか確認。動いていなければ `fcitx5 -d`。
-- Chromium のバージョンによっては `--wayland-text-input-version=3` を外したほうがよい場合がある。
+- Firefox は Wayland の text-input-v3 で fcitx5 とつながる。Firefox を再起動（Ctrl+Alt+R）してから試す。
 
 ## 音が出ない
 
@@ -123,9 +129,9 @@ wpctl status          # 出力デバイス（Sinks）を確認
 wpctl set-default <ID>
 ```
 
-## Chromium が起動しない・おかしい
+## Firefox が起動しない・おかしい
 
-- Ctrl+Alt+R で Chromium を再起動（自動で立ち上がり直す）。
-- Ctrl+Alt+T のターミナルから `chromium` を手で起動してエラーを見る。
+- Ctrl+Alt+R で Firefox を再起動（自動で立ち上がり直す）。
+- Ctrl+Alt+T のターミナルから `firefox-esr` を手で起動してエラーを見る。
 - labwc 自体のログは `journalctl -b -t labwc`。
-- プロファイルを作り直すときは `mv ~/.config/chromium ~/.config/chromium.bak`。
+- プロファイルを作り直すときは `mv ~/.config/mozilla ~/.config/mozilla.bak`。

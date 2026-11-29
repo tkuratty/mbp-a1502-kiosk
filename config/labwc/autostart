@@ -16,12 +16,13 @@ fcitx5 -d --replace &
 START_URL=https://remotedesktop.google.com/access
 [ -r "$HOME/.config/labwc/start-url" ] && read -r START_URL < "$HOME/.config/labwc/start-url"
 
-# Chromium を常駐させる（閉じても 1 秒後に自動で再起動）。
-# labwc が終了したらループも終える（残ると次の labwc で Chromium が二重に起動する）
+# Firefox を常駐させる（閉じても 1 秒後に自動で再起動）。
+# Wayland・日本語入力（text-input-v3）・GPU デコードは、何も指定しなくても使われる。
+# labwc が終了したらループも終える（残ると次の labwc で Firefox が二重に起動する）
 LABWC_PID="${LABWC_PID:-$PPID}"
 (
   while kill -0 "$LABWC_PID" 2>/dev/null; do
-    chromium --start-maximized "$START_URL"
+    firefox-esr "$START_URL"
     sleep 1
   done
 ) &

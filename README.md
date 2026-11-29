@@ -1,7 +1,7 @@
 # mbp-a1502-kiosk
 
 古い MacBook Pro（A1502 / 13インチ Retina, Late 2013〜Early 2015）を、
-**Debian 13 最小構成 + labwc + Chromium** だけの軽量端末にするためのセットアップ一式。
+**Debian 13 最小構成 + labwc + Firefox ESR** だけの軽量端末にするためのセットアップ一式。
 
 - Chrome リモートデスクトップで別のマシン（Mac mini など）につなぐシンクライアント
 - Web 閲覧・YouTube
@@ -16,11 +16,11 @@
 |---|---|
 | OS | Debian 13 (trixie) stable、デスクトップ環境なし |
 | 画面 | labwc（軽量な Wayland コンポジタ。IME に対応しているので cage ではなくこちら） |
-| ブラウザ | Debian 公式の `chromium`（セキュリティ更新は Debian が配信） |
+| ブラウザ | Debian 公式の `firefox-esr`（セキュリティ更新は Debian が配信。DRM の Widevine は Firefox が自動で入れるので Prime Video・Netflix も見られる） |
 | 日本語入力 | fcitx5 + Mozc |
 | 音 | PipeWire |
-| 動画 | VA-API（Haswell は i965、Broadwell は iHD）＋ YouTube を H.264 にする自前の拡張（h264only） |
-| ログイン | tty1 でパスワードだけを入力 → labwc → Chromium を最大化で起動 |
+| 動画 | VA-API（Haswell は i965、Broadwell は iHD）で H.264 を GPU でデコード。YouTube は Firefox のポリシーで VP9 / AV1 を止めて H.264 にする |
+| ログイン | tty1 でパスワードだけを入力 → labwc → Firefox を最大化で起動 |
 | 電源 | 蓋を閉じたらスリープ、開けたら復帰。電源ボタン短押しでシャットダウン。電池が 2% でシャットダウン |
 
 ## セットアップ手順
@@ -66,9 +66,11 @@ US 配列の MacBook なら、実行前に `config/labwc/environment` と `confi
 
 - **Wi-Fi**: Ctrl+Alt+T でターミナルを開き、`nmtui` →「接続をアクティベートする」で SSID を選ぶ。
 - **YouTube の動画形式を確認**: 動画を右クリック →「詳細統計情報」の Codecs が `avc1` なら H.264（GPU でデコード）。
-  `install.sh` が入れる h264only 拡張が、YouTube に VP9/AV1 を使わせないようにしている（1440p / 4K は選べなくなる）。
-- **`chrome://gpu` を開く**: 「Video Decode」が *Hardware accelerated* になっているか確認。
-  なっていなければ [docs/troubleshooting.md](docs/troubleshooting.md#動画がハードウェアデコードされない)。
+  `install.sh` が入れる Firefox のポリシー（`/etc/firefox/policies/policies.json`）で、
+  YouTube に VP9 / AV1 を使わせないようにしている（1440p / 4K は選べなくなる）。
+  ポリシーで設定しているので、Firefox の設定画面に「組織によって管理されています」と出る（外部から管理されているわけではない）。
+  うまくいかなければ [docs/troubleshooting.md](docs/troubleshooting.md#動画がハードウェアデコードされない)。
+- **Prime Video・Netflix**: 初回は Firefox が DRM（Widevine）を自動でダウンロードする。少し待ってから再生する。
 - **日本語入力**: かな → 日本語、英数 → 直接入力。効かなければ
   [docs/troubleshooting.md](docs/troubleshooting.md#英数かなキーが効かない)。
 - **Chrome リモートデスクトップ**: Google にログインしてつなぎ先を選ぶ。
@@ -79,8 +81,8 @@ US 配列の MacBook なら、実行前に `config/labwc/environment` と `confi
 | キー | 動作 |
 |---|---|
 | Ctrl + Alt + T | ターミナル（foot）を開く。閉じるときは `exit` |
-| Ctrl + Alt + R | Chromium を再起動 |
-| Alt + Tab | Chromium とターミナルを切り替える |
+| Ctrl + Alt + R | Firefox を再起動 |
+| Alt + Tab | Firefox とターミナルを切り替える |
 | Ctrl + Space | 入力メソッドの切り替え |
 | F1 / F2 | 画面の明るさ |
 | F10 / F11 / F12 | ミュート / 音量 |
@@ -112,7 +114,6 @@ config/labwc/                 ~/.config/labwc/ に入るファイル
 config/fcitx5/                ~/.config/fcitx5/ に入るファイル（初回のみ）
 config/profile.snippet        ~/.profile に追記。tty1 ログイン時に labwc を起動
 system/                       /etc 以下に入るファイル
-extensions/h264only/          YouTube を H.264 で再生させる Chromium 拡張（/usr/share/chromium/extensions/ に入る）
 docs/background.md            この構成にした経緯
 docs/troubleshooting.md       スリープ・Wi-Fi・動画・日本語入力の対処
 ```
