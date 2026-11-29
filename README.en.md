@@ -12,6 +12,8 @@ appliance running only **Debian 13 (minimal) + labwc + Firefox ESR**.
 - Japanese input (fcitx5-mozc) is included
 
 Why this instead of ChromeOS Flex: see [docs/background.md](docs/background.md) (Japanese).
+The story behind it (Wi-Fi, Retina scaling, video decoding on Haswell, restoring tabs and more) is in this
+article (Japanese): [Zenn](https://zenn.dev/ratty1234/articles/dd823d75d69711)
 
 ## What you get
 
