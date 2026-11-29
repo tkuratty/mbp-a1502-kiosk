@@ -173,6 +173,7 @@ ls /var/log/unattended-upgrades/
 推奨パッケージ（Recommends）は自動では入れない設定にしている（`/etc/apt/apt.conf.d/90mbp-kiosk-no-recommends`）。
 何かを足すときに推奨パッケージも入れたい場合は `sudo apt install --install-recommends <パッケージ>`。
 なお `install.sh` を再実行すると、`install.sh` に書いていない推奨パッケージは外れる（手で入れたパッケージは残る）。
+ダウンロードしたパッケージ（.deb）も残さない設定にしている（`/var/cache/apt` を毎日空にする）。
 ただし `~/.config/fcitx5/` の設定は、すでにあるときは上書きしない。
 
 ## ファイル構成

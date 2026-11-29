@@ -48,8 +48,9 @@ if [[ -f /etc/apt/sources.list ]]; then
   sed -i -E '/^deb(-src)? +(http|https)/ s/ main( .*)?$/ main contrib non-free non-free-firmware/' \
     /etc/apt/sources.list
 fi
-log "推奨パッケージ（Recommends）を自動では入れない"
+log "推奨パッケージ（Recommends）を自動では入れない・ダウンロードしたパッケージを残さない"
 install -m 644 "$REPO_DIR/system/apt-no-recommends" /etc/apt/apt.conf.d/90mbp-kiosk-no-recommends
+install -m 644 "$REPO_DIR/system/apt-no-cache" /etc/apt/apt.conf.d/90mbp-kiosk-no-cache
 apt-get update
 
 # ---------------------------------------------------------------------------
@@ -196,6 +197,8 @@ log "推奨パッケージとして入っていた、使わないものを外す
 # 上の PKGS に書いたもの（と、その依存）だけを残す
 apt-get autoremove --purge -y -o APT::AutoRemove::RecommendsImportant=false \
   -o APT::AutoRemove::SuggestsImportant=false
+# ダウンロード済みのパッケージ（/var/cache/apt/archives）を消す
+apt-get clean
 
 log "起動を待たせているものを外す"
 # /boot/efi（EFI システムパーティション）は GRUB を更新するときにしか使わないので、

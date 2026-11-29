@@ -1,0 +1,4 @@
+// /etc/apt/apt.conf.d/90mbp-kiosk-no-cache
+// ダウンロードしたパッケージ（.deb）を、インストールしたあとに残さない（apt コマンドの既定を apt-get にも）。
+// ディスクを節約する。入れ直すときは、もう一度ダウンロードされる。
+APT::Keep-Downloaded-Packages "false";
