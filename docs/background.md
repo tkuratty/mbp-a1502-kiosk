@@ -24,13 +24,13 @@ Flex はカーネルの起動オプションを変えられないので、設定
 | 本物の Chromebook | スリープ・復帰はハードウェアと一緒に検証されているので確実。更新期限（AUE）に注意 |
 | 普通の Linux（Ubuntu 等） | カーネルの起動オプションを試せる。日本語入力は fcitx5-mozc で実用的だが、最初に調整が要る |
 | Porteus Kiosk | 「起動したらブラウザだけ」の形は理想に近いが、2023 年の 5.5.0 以降更新が止まっているようで不安 |
-| **Debian 最小構成 + キオスク用コンポジタ + Chromium** | 軽くて速く、更新も Debian 公式で安全。スリープ問題の回避策も試せる → **採用** |
+| **Debian 最小構成 + キオスク用コンポジタ + ブラウザ** | 軽くて速く、更新も公式リポジトリで安全。スリープ問題の回避策も試せる → **採用** |
 
 ## 3. cage ではなく labwc にした理由
 
 最初は cage（アプリを 1 つ全画面で出すだけの Wayland コンポジタ）を考えたが、
 cage は IME 用のプロトコル（input-method / text-input）にほぼ対応していないため、
-Chromium で日本語を打てない可能性が高い。
+ブラウザで日本語を打てない可能性が高い。
 
 labwc は同じくらい軽く、input-method-v2 / text-input-v3 に対応しているので、
 fcitx5-mozc で日本語入力ができる。キー割り当て（明るさ・音量）も rc.xml に書ける。
@@ -39,12 +39,24 @@ fcitx5-mozc で日本語入力ができる。キー割り当て（明るさ・�
 
 - Chrome リモートデスクトップで Mac mini につないでいる間は、Mac 側の IME で入力する。
   手元の IME は使わない。
-- YouTube の検索など、手元の Chromium で日本語を打つときは fcitx5-mozc を使う。
+- YouTube の検索など、手元の Firefox で日本語を打つときは fcitx5-mozc を使う。
 - Mac の英数／かなキーは Linux では `Hangul_Hanja` / `Hangul` として届くことが多いので、
   fcitx5 のホットキーにそれを割り当てている。
 
 ## 5. 更新の方針
 
 - Debian stable のまま使う（testing / sid にしない）。
-- 外部リポジトリはなるべく足さない。Chromium も Debian 公式のものを使う。
+- 外部リポジトリは足さない。ブラウザも Debian 公式の `firefox-esr` を使う。
 - unattended-upgrades で Debian 公式の stable と security の更新を自動適用する。
+
+## 6. ブラウザを Firefox にした理由
+
+最初は Debian 公式の `chromium` を使ったが、次の 2 つで Firefox ESR に切り替えた。
+
+- Debian の chromium は DRM（Widevine）を使えないようにしてあり、Prime Video や Netflix が再生できない。
+- Late 2013 / Mid 2014（Haswell）では、Chrome / Chromium は動画を GPU でデコードできず、
+  YouTube の再生で CPU が 95℃ を超えてファンが回り続ける（Google Chrome に替えても同じだった）。
+  Firefox は同じ Haswell で GPU デコードでき、CPU の負荷は 3 分の 1 以下になった。
+
+Firefox なら Widevine も使え、Debian 公式のパッケージだけで済む。詳しい測定結果は
+[troubleshooting.md](troubleshooting.md#動画がハードウェアデコードされない)。

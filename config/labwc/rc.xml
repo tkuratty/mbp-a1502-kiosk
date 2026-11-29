@@ -11,16 +11,9 @@
     <titlebar><layout>:</layout></titlebar>
   </theme>
 
-  <!-- Chromium は常に最大化・タイトルバーなし -->
+  <!-- Firefox は常に最大化・タイトルバーなし（タブの行が Firefox 自身のタイトルバーになる） -->
   <windowRules>
-    <windowRule identifier="chromium*" serverDecoration="no">
-      <action name="Maximize" />
-    </windowRule>
-    <!-- アプリとしてインストールしたサイト（Chrome リモートデスクトップなど）のウィンドウ -->
-    <windowRule identifier="chrome-*" serverDecoration="no">
-      <action name="Maximize" />
-    </windowRule>
-    <windowRule identifier="crx_*" serverDecoration="no">
+    <windowRule identifier="firefox*" serverDecoration="no">
       <action name="Maximize" />
     </windowRule>
   </windowRules>
@@ -34,7 +27,7 @@
       <action name="Execute" command="foot" />
     </keybind>
     <keybind key="C-A-r">
-      <action name="Execute" command="pkill -x chromium" />
+      <action name="Execute" command="pkill -x firefox-esr" />
     </keybind>
     <keybind key="A-Tab">
       <action name="NextWindow" />
