@@ -1,0 +1,31 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# 最小権限: リポジトリの読み取りだけ
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # サードパーティのアクションはタグではなくコミット SHA で固定する
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          shellcheck -s bash install.sh config/labwc/autostart system/chromium-kiosk-flags
+
+      - name: bash syntax
+        run: bash -n install.sh
+
+      - name: XML syntax (labwc rc.xml)
+        run: python3 -c "import xml.dom.minidom as m; m.parse('config/labwc/rc.xml')"
