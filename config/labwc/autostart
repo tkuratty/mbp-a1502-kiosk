@@ -13,17 +13,18 @@ swayidle -w before-sleep 'swaylock -f -c 000000' lock 'swaylock -f -c 000000' &
 # （接続すると、使っていない Xwayland が起動して 80 MB ほど使う）
 env -u DISPLAY fcitx5 -d --replace &
 
-# 起動時に開くページ（install.sh が書く）
-START_URL=https://remotedesktop.google.com/access
-[ -r "$HOME/.config/labwc/start-url" ] && read -r START_URL < "$HOME/.config/labwc/start-url"
+# 電源を切る前に Firefox を閉じて、開いていたタブを保存させる
+"$HOME/.config/labwc/close-firefox-on-shutdown" &
 
 # Firefox を常駐させる（閉じても 1 秒後に自動で再起動）。
+# 前回のタブを開き直す（ホームはリモートデスクトップ。/etc/firefox/policies/policies.json）。
 # Wayland・日本語入力（text-input-v3）・GPU デコードは、何も指定しなくても使われる。
-# labwc が終了したらループも終える（残ると次の labwc で Firefox が二重に起動する）
+# labwc が終了したとき・シャットダウン中は、起動し直さない
 LABWC_PID="${LABWC_PID:-$PPID}"
+SHUTTING_DOWN="$XDG_RUNTIME_DIR/mbp-kiosk-shutting-down"
 (
-  while kill -0 "$LABWC_PID" 2>/dev/null; do
-    firefox-esr "$START_URL"
+  while kill -0 "$LABWC_PID" 2>/dev/null && [ ! -e "$SHUTTING_DOWN" ]; do
+    firefox-esr
     sleep 1
   done
 ) &

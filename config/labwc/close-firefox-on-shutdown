@@ -1,0 +1,40 @@
+#!/bin/sh
+# 電源を切る・再起動する前に Firefox を終了させ、開いていたウィンドウとタブを保存させる。
+# （~/.config/labwc/close-firefox-on-shutdown。labwc の autostart から起動される）
+#
+# Firefox は SIGTERM で終わらせると終了時の保存をしないので、次に起動したときにタブを戻せない。
+# そこで logind の「シャットダウンを遅らせる」ロック（delay inhibitor）を持って待ち、
+# シャットダウンの通知（PrepareForShutdown）が来たら、Firefox に「終了」（Linux 版は Ctrl+Q）を送る。
+# Firefox が終わったらロックを放し、シャットダウンが進む
+# （待つのは最大 30 秒。unattended-upgrades が logind の InhibitDelayMaxSec を 30 にしている）。
+FLAG="$XDG_RUNTIME_DIR/mbp-kiosk-shutting-down"
+rm -f "$FLAG"
+
+# sh -c に渡すスクリプトは、ここでは展開せずにそのまま渡す（$1 などは中の sh が展開する）
+# shellcheck disable=SC2016
+exec systemd-inhibit --what=shutdown --mode=delay \
+  --who=mbp-a1502-kiosk --why="Firefox を終了してセッションを保存する" \
+  sh -c '
+    busctl --system wait /org/freedesktop/login1 org.freedesktop.login1.Manager PrepareForShutdown \
+      >/dev/null || exit 0
+    touch "$1"   # autostart の Firefox を自動で起動し直すループを止める
+    alive() { pgrep -u "$(id -u)" -x firefox-esr >/dev/null; }
+
+    # 1) Firefox の「終了」。すべてのウィンドウとタブを保存して終わる
+    if alive; then
+      wlrctl toplevel focus app_id:firefox-esr 2>/dev/null
+      sleep 0.3
+      wtype -M ctrl q -m ctrl 2>/dev/null
+    fi
+    i=0
+    while alive && [ "$i" -lt 30 ]; do sleep 0.5; i=$((i + 1)); done
+
+    # 2) 画面がロックされていたなどで終わらなかったら、ウィンドウを閉じる
+    #    （この場合は、最後に閉じたウィンドウだけが保存される）
+    i=0
+    while alive && [ "$i" -lt 10 ]; do
+      wlrctl toplevel close app_id:firefox-esr 2>/dev/null
+      sleep 0.5
+      i=$((i + 1))
+    done
+  ' sh "$FLAG"
