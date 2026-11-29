@@ -4,18 +4,16 @@
 # 使い方:  sudo ./install.sh [ユーザー名]
 #   ユーザー名を省略すると sudo を実行したユーザー（$SUDO_USER）を使う。
 #   環境変数で次の値を変えられる:
-#     START_URL  起動時に開くページ（既定: Chrome リモートデスクトップ）
 #     SCALE      内蔵ディスプレイの表示倍率（既定: 1.75 = 約 1463x914 相当。2 なら 1280x800 相当）
 #     AUTOLOGIN  1 にするとパスワードなしで自動ログインする（既定: 0 = 起動時にパスワードを聞く）
 #     BLUETOOTH  1 にすると Bluetooth を残す（既定: 0 = 使わないので外す）
-#   例: sudo START_URL=https://www.youtube.com SCALE=2 ./install.sh
+#   例: sudo SCALE=2 ./install.sh
 #
 # 何度実行しても同じ状態になるように書いてある（冪等）。
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIOSK_USER="${1:-${SUDO_USER:-}}"
-START_URL="${START_URL:-https://remotedesktop.google.com/access}"
 SCALE="${SCALE:-1.75}"
 
 log() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
@@ -26,7 +24,6 @@ die() { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 [[ -n "$KIOSK_USER" ]] || die "ユーザー名を指定してください: sudo ./install.sh <user>"
 id "$KIOSK_USER" >/dev/null 2>&1 || die "ユーザー $KIOSK_USER が存在しません"
 [[ "$KIOSK_USER" != root ]] || die "root ではなく一般ユーザーを指定してください"
-[[ "$START_URL" =~ ^https?://[^[:space:]]+$ ]] || die "START_URL は http:// か https:// で始まる URL にしてください: $START_URL"
 [[ "$SCALE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "SCALE は数値にしてください（例: 1.75, 2）: $SCALE"
 KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
 as_user() { sudo -u "$KIOSK_USER" "$@"; }
@@ -65,6 +62,8 @@ log "パッケージをインストール"
 PKGS=(
   # GUI 最小構成（xwayland は labwc が必要とする。X11 のアプリが接続したときだけ起動する）
   labwc foot dbus-user-session xwayland wlr-randr
+  # シャットダウン前に Firefox を終了させる（config/labwc/close-firefox-on-shutdown）
+  wlrctl wtype
   # 画面ロック（スリープの直前にロックし、復帰したらパスワードを聞く）
   swaylock swayidle
   # ブラウザ（Debian 公式。H.264 の GPU デコードは libavcodec 経由の VA-API で行う）
@@ -247,8 +246,9 @@ done
 sed "s/__SCALE__/$SCALE/" "$REPO_DIR/config/labwc/autostart" \
   | as_user tee "$KIOSK_HOME/.config/labwc/autostart" >/dev/null
 as_user chmod 755 "$KIOSK_HOME/.config/labwc/autostart"
-# URL はスクリプトに埋め込まず、別ファイルに書いて autostart から読む
-printf '%s\n' "$START_URL" | as_user tee "$KIOSK_HOME/.config/labwc/start-url" >/dev/null
+as_user install -m 755 "$REPO_DIR/config/labwc/close-firefox-on-shutdown" \
+  "$KIOSK_HOME/.config/labwc/close-firefox-on-shutdown"
+rm -f "$KIOSK_HOME/.config/labwc/start-url"   # 以前のバージョンの起動 URL（いまは前回のタブを開き直す）
 
 # fcitx5 の設定は、ユーザーが GUI で変更済みなら上書きしない
 for f in profile config; do

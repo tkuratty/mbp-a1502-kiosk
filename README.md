@@ -20,7 +20,7 @@
 | 日本語入力 | fcitx5 + Mozc |
 | 音 | PipeWire |
 | 動画 | VA-API（Haswell は i965、Broadwell は iHD）で H.264 を GPU でデコード。YouTube は Firefox のポリシーで VP9 / AV1 を止めて H.264 にする |
-| ログイン | tty1 でパスワードだけを入力 → labwc → Firefox を最大化で起動 |
+| ログイン | tty1 でパスワードだけを入力 → labwc → Firefox を最大化で起動（前回のタブを開き直す。ホームボタンはリモートデスクトップ） |
 | 電源 | 蓋を閉じたらスリープ、開けたら復帰。電源ボタン短押しでシャットダウン。電池が 2% でシャットダウン |
 
 ## セットアップ手順
@@ -50,10 +50,10 @@ sudo ./install.sh
 sudo reboot
 ```
 
-起動時に開くページや、画面の表示倍率を変えたい場合:
+画面の表示倍率を変えたい場合:
 
 ```bash
-sudo START_URL=https://www.youtube.com SCALE=2 ./install.sh
+sudo SCALE=2 ./install.sh
 ```
 
 `SCALE` は内蔵ディスプレイ（2560×1600）の倍率。既定の 1.75 で約 1463×914 相当（macOS の「1440×900」に近い）。

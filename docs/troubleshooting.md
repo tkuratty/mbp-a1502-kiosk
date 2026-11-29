@@ -136,3 +136,12 @@ wpctl set-default <ID>
 - Ctrl+Alt+T のターミナルから `firefox-esr` を手で起動してエラーを見る。
 - labwc 自体のログは `journalctl -b -t labwc`。
 - プロファイルを作り直すときは `mv ~/.config/mozilla ~/.config/mozilla.bak`。
+
+## 前回のタブが戻らない
+
+- 電源ボタン（短押し）や `systemctl poweroff` で切ると、`~/.config/labwc/close-firefox-on-shutdown` が
+  先に Firefox を終了させて（Ctrl+Q）ウィンドウとタブを保存してから電源が切れる。
+  画面がロックされていたときは、ウィンドウを 1 つずつ閉じるので、最後に閉じたウィンドウだけが戻る。`systemd-inhibit --list` に
+  `mbp-a1502-kiosk` が出ていれば待ち受けている。
+- 電源ボタンの長押しや電池切れで強制的に切れたときは、Firefox が 15 秒ごとに書いている控えから戻す。
+  直前の操作が戻らないことや、「セッションの復元」の画面が出ることがある。

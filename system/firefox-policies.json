@@ -3,8 +3,17 @@
     "DisableTelemetry": true,
     "DisableFirefoxStudies": true,
     "DontCheckDefaultBrowser": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
     "EncryptedMediaExtensions": { "Enabled": true },
+    "Homepage": {
+      "URL": "https://remotedesktop.google.com/access",
+      "StartPage": "previous-session"
+    },
     "Preferences": {
+      "browser.tabs.warnOnClose": { "Value": false, "Status": "locked" },
+      "browser.warnOnQuit": { "Value": false, "Status": "locked" },
+      "browser.warnOnQuitShortcut": { "Value": false, "Status": "locked" },
       "media.av1.enabled": { "Value": false, "Status": "locked" },
       "media.mediasource.vp9.enabled": { "Value": false, "Status": "locked" },
       "media.hardware-video-decoding.force-enabled": { "Value": true, "Status": "locked" }
