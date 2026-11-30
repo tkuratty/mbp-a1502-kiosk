@@ -32,6 +32,10 @@
     <keybind key="A-Tab">
       <action name="NextWindow" />
     </keybind>
+    <!-- 電池の残量を画面の右上に 5 秒出す（~ は labwc が展開する） -->
+    <keybind key="C-A-b">
+      <action name="Execute" command="~/.config/labwc/battery-notify show" />
+    </keybind>
 
     <!-- 明るさ（F1 / F2）。-n で 0（バックライト消灯）まで下げない -->
     <keybind key="XF86MonBrightnessUp">

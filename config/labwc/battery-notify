@@ -1,0 +1,128 @@
+#!/bin/sh
+# 電池の残量を通知で出す（~/.config/labwc/battery-notify。通知は mako が画面の右上に出す）
+#
+#   battery-notify show          残量を 5 秒だけ出す（rc.xml で control + option + B に割り当て）
+#   battery-notify watch <PID>   残りが少なくなったら警告を出す（autostart から labwc の PID を渡して起動。
+#                                labwc が終わったら、このスクリプトも終わる）
+#
+# 値は UPower から読む。/sys/class/power_supply/BAT0/capacity は使わない。MacBookPro11,1 では
+# 満充電ではなく設計時の容量に対する割合に近い値になり、電池が劣化しているほど少なく出る
+# （実測: UPower が 94% のとき capacity は 71）。
+# 警告を出す残量は UPower の設定に任せる（/etc/UPower/UPower.conf の PercentageLow=20・PercentageCritical=5）。
+# 2%（PercentageAction）になると UPower が電源を切る（install.sh で CriticalPowerAction=PowerOff にしている）。
+
+DEV=/org/freedesktop/UPower/devices/DisplayDevice   # 電池をまとめて 1 つに見せたもの
+APP=mbp-kiosk-battery
+
+# UPower の値を読む。成功すると present・percent・state・tte・ttf・level に入る
+read_battery() {
+  # busctl は 1 行に 1 つずつ「型 値」で出す（例: "d 89.3392"）
+  vals=$(busctl --system get-property org.freedesktop.UPower "$DEV" org.freedesktop.UPower.Device \
+    IsPresent Percentage State TimeToEmpty TimeToFull WarningLevel 2>/dev/null \
+    | awk '{ printf "%s ", $2 }')
+  # 空白で区切って $1〜$6 にする
+  # shellcheck disable=SC2086
+  set -- $vals
+  [ "$#" -eq 6 ] || return 1
+  present=$1
+  percent=$(awk -v p="$2" 'BEGIN { printf "%d", p + 0.5 }')
+  state=$3   # 1 充電中 / 2 放電中 / 3 空 / 4 充電済み / 5 充電待ち / 6 放電待ち / 0 不明
+  tte=$4     # 空になるまでの秒数（0 = 計算中）
+  ttf=$5     # 満充電までの秒数（0 = 計算中）
+  level=$6   # 1 なし / 3 low / 4 critical / 5 action（このあと電源が切れる）/ 0・2 は警告なし
+}
+
+# 秒を「約 2 時間 50 分」のように言う（1 時間を超えたら 10 分単位）
+duration() {
+  m=$((($1 + 30) / 60))
+  [ "$m" -ge 1 ] || m=1
+  if [ "$m" -lt 60 ]; then
+    echo "約 $m 分"
+    return
+  fi
+  m=$(((m + 5) / 10 * 10))
+  if [ $((m % 60)) -eq 0 ]; then
+    echo "約 $((m / 60)) 時間"
+  else
+    echo "約 $((m / 60)) 時間 $((m % 60)) 分"
+  fi
+}
+
+# 通知を出して、その ID を出力する。$1 は置き換える通知の ID（ないときは 0）、残りは notify-send に渡す
+notify() {
+  replace=$1
+  shift
+  notify-send -a "$APP" -p -r "$replace" "$@" 2>/dev/null || echo 0
+}
+
+show() {
+  body=
+  if ! read_battery || [ "$present" != true ]; then
+    title="電池の状態を読めません"
+  else
+    case $state in
+      1)
+        title="電池 ${percent}%（充電中）"
+        [ "$ttf" -le 0 ] || body="満充電まで $(duration "$ttf")"
+        ;;
+      2)
+        title="電池 ${percent}%（放電中）"
+        [ "$tte" -le 0 ] || body="残り $(duration "$tte")"
+        ;;
+      4) title="電池 ${percent}%（充電済み）" ;;
+      5) title="電池 ${percent}%（充電待ち）" ;;
+      *) title="電池 ${percent}%" ;;
+    esac
+  fi
+  # 続けて押したときは、前の通知を置き換える（並べない）
+  id_file="$XDG_RUNTIME_DIR/mbp-kiosk-battery-show"
+  old=$(cat "$id_file" 2>/dev/null) || old=0
+  notify "${old:-0}" -t 5000 "$title" "$body" > "$id_file"
+}
+
+watch() {
+  labwc_pid=$1
+  shown=1   # いま出している警告（1 = なし）
+  id=0
+  # upower --monitor は UPower の値が変わるたびに 1 行出す（UPower が再起動して終わったら、つなぎ直す）。
+  # 最初の 1 行（start）は、起動したときの残量を見るため
+  {
+    echo start
+    while kill -0 "$labwc_pid" 2>/dev/null; do
+      upower --monitor
+      sleep 10
+    done
+  } | while read -r _; do
+    kill -0 "$labwc_pid" 2>/dev/null || exit 0
+    read_battery || continue
+    [ "$level" != "$shown" ] || continue
+    left=
+    [ "$tte" -le 0 ] || left="（残り $(duration "$tte")）"
+    case $level in
+      3)
+        id=$(notify "$id" -c x-mbp-kiosk.battery.low -t 30000 \
+          "電池が残り ${percent}% です" "電源アダプタをつないでください$left")
+        ;;
+      4)
+        # 消えない（クリックするか、電源アダプタをつなぐと消える）
+        id=$(notify "$id" -u critical -t 0 \
+          "電池が残り ${percent}% です" "2% になると自動でシャットダウンします$left")
+        ;;
+      5)
+        id=$(notify "$id" -u critical -t 0 "電池が切れます" "まもなくシャットダウンします")
+        ;;
+      *)
+        # 電源アダプタをつないだ・充電した: 出ている警告を消す
+        [ "$id" = 0 ] || makoctl dismiss -n "$id" 2>/dev/null
+        id=0
+        ;;
+    esac
+    shown=$level
+  done
+}
+
+case ${1:-} in
+  show) show ;;
+  watch) [ -n "${2:-}" ] || exit 2; watch "$2" ;;
+  *) echo "usage: $0 show | watch <labwc の PID>" >&2; exit 2 ;;
+esac

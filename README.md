@@ -25,7 +25,8 @@
 | 音 | PipeWire |
 | 動画 | VA-API（Haswell は i965、Broadwell は iHD）で H.264 を GPU でデコード。YouTube は Firefox のポリシーで VP9 / AV1 を止めて H.264 にする |
 | ログイン | tty1 に自動でログイン → labwc がすぐにロック画面を出し、その裏で Firefox を起動（前回のタブを開き直す。ホームボタンはリモートデスクトップ）→ パスワードで解除するとすぐに使える |
-| 電源 | 蓋を閉じたらスリープ、開けたら復帰。電源ボタン短押しでシャットダウン。電池が 2% でシャットダウン |
+| 電源 | 蓋を閉じたらスリープ、開けたら復帰。電源ボタン短押しでシャットダウン |
+| 電池 | control + option + B で残量を画面の右上に出す（通知は mako）。残りが 20% と 5% になったら警告を出し、2% でシャットダウン |
 
 ## 対応機種
 
@@ -103,6 +104,7 @@ Mac のキーボードの **control** と **option** を使う（Linux の Ctrl 
 |---|---|
 | control + option + T | ターミナル（foot）を開く。閉じるときは `exit` |
 | control + option + R | Firefox を再起動する（固まったとき） |
+| control + option + B | 電池の残量を画面の右上に 5 秒出す |
 | option + Tab | Firefox とターミナルを切り替える |
 
 ### 最上段のキー
@@ -156,7 +158,8 @@ YouTube の再生画面では、F（全画面）、K またはスペース（再
   リモートデスクトップの右端のメニューにある「全画面表示」は、Esc で全画面が解除されてしまう。
 - ⌘ を使うショートカット（⌘ + C / V、⌘ + Tab、⌘ + Q、⌘ + Space など）は、そのまま Mac に届く。
 - 日本語は Mac 側の入力ソースで入力する。
-- control + option + T / R、option + Tab、最上段のキー（明るさ・音量）は、この端末側で処理されるので Mac には届かない。
+- control + option + T / R / B、option + Tab、最上段のキー（明るさ・音量）は、この端末側で処理されるので Mac には届かない。
+- 電池の通知は全画面の上にも出るが、キーボードの入力は奪わないので、打っている文字はそのまま Mac に届く。
 - Firefox 自身のショートカット（control + T / W / L など）も、この端末側の Firefox が受け取る。
 
 ### 起動・ログイン・ロック
@@ -196,12 +199,14 @@ ls /var/log/unattended-upgrades/
 
 ```
 install.sh                    セットアップ本体
-config/labwc/                 ~/.config/labwc/ に入るファイル（close-firefox-on-shutdown はシャットダウン前に Firefox を終了させる）
+config/labwc/                 ~/.config/labwc/ に入るファイル（close-firefox-on-shutdown はシャットダウン前に Firefox を終了させる。
+                              battery-notify は電池の残量と警告を通知で出す）
+config/mako/                  ~/.config/mako/ に入るファイル（通知の見た目）
 config/fcitx5/                ~/.config/fcitx5/ に入るファイル（初回のみ）
 config/profile.snippet        ~/.profile に追記。tty1 ログイン時に labwc を起動
 system/                       /etc 以下に入るファイル
 docs/background.md            この構成にした経緯
-docs/troubleshooting.md       スリープ・Wi-Fi・動画・日本語入力の対処
+docs/troubleshooting.md       スリープ・Wi-Fi・動画・日本語入力・電池の対処
 tools/set-grub-password       GRUB にパスワードを付ける（sudo で実行）
 .github/ISSUE_TEMPLATE/       動作報告・不具合報告のテンプレート
 ```
@@ -226,6 +231,9 @@ tools/set-grub-password       GRUB にパスワードを付ける（sudo で実�
   なくしたら Google アカウントの「デバイス」からこの端末をログアウトさせる。
 - 蓋を閉じるとスリープする（MacBookPro11,1 で、画面・Wi-Fi が戻ることを確認済み）。
   スリープ中も電池は少しずつ減るので、長く使わないときは電源ボタンでシャットダウンする。
+- 電池の残量は control + option + B で見られる。残りが 20% になると黄色の、5% になると赤の警告が画面の右上に出て、
+  2% で自動的にシャットダウンする。5% の警告は、クリックするか電源アダプタをつなぐまで消えない。
+  電池の劣化や充放電の回数を見るときは [docs/troubleshooting.md](docs/troubleshooting.md#電池の残量を詳しく見る警告が出ない)。
 
 ## ライセンス
 

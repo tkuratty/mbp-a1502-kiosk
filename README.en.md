@@ -26,10 +26,11 @@ article (Japanese): [Zenn](https://zenn.dev/ratty1234/articles/dd823d75d69711)
 | Audio | PipeWire |
 | Video | VA-API decodes H.264 on the GPU (i965 on Haswell, iHD on Broadwell). A Firefox policy disables VP9 / AV1 so YouTube serves H.264 |
 | Login | tty1 logs in automatically, labwc immediately shows a lock screen (swaylock) and starts Firefox behind it (restoring your last tabs; the home button opens Chrome Remote Desktop). Unlock with your password and Firefox is ready |
-| Power | Lid closed: suspend. Power button (short press): Firefox is quit cleanly (tabs saved), then the machine powers off. Battery at 2 %: power off |
+| Power | Lid closed: suspend. Power button (short press): Firefox is quit cleanly (tabs saved), then the machine powers off |
+| Battery | control + option + B shows the battery level in the top-right corner (notifications by mako). Warnings at 20 % and 5 %, power off at 2 % |
 
 Measured on a MacBookPro11,1: GRUB waits 0 s, the lock screen appears about 6 s after the kernel starts,
-675 packages, 2.9 GB of disk, and about 400 MB of RAM for the system itself (Firefox comes on top).
+680 packages, 2.9 GB of disk, and about 400 MB of RAM for the system itself (Firefox comes on top).
 
 ## Supported models
 
@@ -101,6 +102,7 @@ The MacBook's **control** and **option** keys are Linux's Ctrl and Alt.
 |---|---|
 | control + option + T | Open a terminal (foot); close it with `exit` |
 | control + option + R | Restart Firefox |
+| control + option + B | Show the battery level for 5 seconds |
 | option + Tab | Switch between Firefox and the terminal |
 | F1 / F2 | Screen brightness (never goes fully dark) |
 | F5 / F6 | Keyboard backlight |
@@ -134,6 +136,11 @@ To add a package together with its recommendations: `sudo apt install --install-
 - In Chrome Remote Desktop, do **not** choose "don't ask for a PIN on this device", or anyone who opens the
   laptop can reach your Mac.
 - The disk is not encrypted. If the laptop is lost, sign it out from your Google account's device list.
+- Battery warnings appear in the top-right corner at 20 % (yellow) and 5 % (red); the 5 % one stays until you click it or
+  plug in the power adapter. They also show over full-screen Firefox but never take keyboard focus, so typing in
+  Chrome Remote Desktop is not interrupted. For details (wear, charge cycles) run
+  `upower -i /org/freedesktop/UPower/devices/battery_BAT0`; do not trust `/sys/class/power_supply/BAT0/capacity`,
+  which on a MacBookPro11,1 is relative to the design capacity and reads low on a worn battery.
 - Troubleshooting (Japanese): [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## License
