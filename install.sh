@@ -69,6 +69,8 @@ PKGS=(
   wlrctl wtype
   # 画面ロック（スリープの直前にロックし、復帰したらパスワードを聞く）
   swaylock swayidle
+  # 通知（電池の残量と警告を画面の右上に出す。config/labwc/battery-notify。makoctl は mako-notifier に入っている）
+  mako-notifier libnotify-bin
   # ブラウザ（Debian 公式。H.264 の GPU デコードは libavcodec 経由の VA-API で行う）
   firefox-esr firefox-esr-l10n-ja libavcodec61
   # 日本語入力・フォント（Firefox と foot は Wayland の text-input-v3 でつながるので、
@@ -164,6 +166,7 @@ install -d /etc/systemd/logind.conf.d
 install -m 644 "$REPO_DIR/system/logind-kiosk.conf" /etc/systemd/logind.conf.d/kiosk.conf
 
 log "電池が残りわずか（2%）になったらシャットダウン"
+# 20% と 5% での警告は、UPower の値を見て config/labwc/battery-notify が画面に出す。
 # 既定の HybridSleep はハイバネーションを使う。この機種では試していないので、確実な PowerOff にする
 sed -i -E 's/^CriticalPowerAction=.*/CriticalPowerAction=PowerOff/' /etc/UPower/UPower.conf
 
@@ -250,7 +253,7 @@ log "$KIOSK_USER のユーザー設定を配置"
 # 入力デバイスは labwc が logind 経由で開くので input グループは不要。
 usermod -aG video "$KIOSK_USER"
 
-as_user install -d "$KIOSK_HOME/.config/labwc" "$KIOSK_HOME/.config/fcitx5"
+as_user install -d "$KIOSK_HOME/.config/labwc" "$KIOSK_HOME/.config/fcitx5" "$KIOSK_HOME/.config/mako"
 
 as_user install -m 644 "$REPO_DIR/config/labwc/rc.xml" "$KIOSK_HOME/.config/labwc/rc.xml"
 # KEYBOARD は jp か us であることを上で確認済み
@@ -262,6 +265,8 @@ sed -e "s/__SCALE__/$SCALE/" -e "s/__LOCK_AT_LOGIN__/$LOCK_AT_LOGIN/" "$REPO_DIR
 as_user chmod 755 "$KIOSK_HOME/.config/labwc/autostart"
 as_user install -m 755 "$REPO_DIR/config/labwc/close-firefox-on-shutdown" \
   "$KIOSK_HOME/.config/labwc/close-firefox-on-shutdown"
+as_user install -m 755 "$REPO_DIR/config/labwc/battery-notify" "$KIOSK_HOME/.config/labwc/battery-notify"
+as_user install -m 644 "$REPO_DIR/config/mako/config" "$KIOSK_HOME/.config/mako/config"
 rm -f "$KIOSK_HOME/.config/labwc/start-url"   # 以前のバージョンの起動 URL（いまは前回のタブを開き直す）
 
 # fcitx5 の設定は、ユーザーが変えているかもしれないので、なければ置く。
@@ -300,5 +305,5 @@ cat <<EOF
     - YouTube の「詳細統計情報」で Codecs が avc1 か確認
     - 英数／かなキーで日本語入力が切り替わるか確認（だめなら foot で wev）
 
-  ショートカット: Ctrl+Alt+T = ターミナル / Ctrl+Alt+R = Firefox 再起動
+  ショートカット: Ctrl+Alt+T = ターミナル / Ctrl+Alt+R = Firefox 再起動 / Ctrl+Alt+B = 電池の残量
 EOF

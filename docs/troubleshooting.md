@@ -158,6 +158,28 @@ wpctl set-default <ID>
   ディスクの / をマウントしてシェルを開き、`rm /etc/grub.d/01_mbp_kiosk_password && update-grub` を実行する。
   もう一度付けるときは `sudo ./tools/set-grub-password`。
 
+## 電池の残量を詳しく見る・警告が出ない
+
+残量は control + option + B で画面の右上に出る（`~/.config/labwc/battery-notify show`）。
+劣化の具合なども見るときは、ターミナルか SSH で:
+
+```bash
+upower -i /org/freedesktop/UPower/devices/battery_BAT0
+```
+
+- `percentage` が残量（満充電に対する割合）、`time to empty` が空になるまでの時間（充電中は `time to full`）。
+- `capacity` は、満充電にしたときに設計時の何 % まで入るか（電池の劣化）。`charge-cycles` は充放電の回数。
+- `/sys/class/power_supply/BAT0/capacity` は残量として使わない。MacBookPro11,1 では満充電ではなく設計時の容量に対する割合に
+  近い値になり、電池が劣化しているほど少なく出る（実測: UPower の `percentage` が 94% のとき 71）。
+
+警告（20% で黄色、5% で赤）が出ないとき:
+
+- `pgrep -x mako` で通知を出す mako が動いているか確認する。動いていなければ `mako &`（次にログインしたときは autostart が起動する）。
+- `pgrep -f 'battery-notify watch'` で、残量を見張るスクリプトが動いているか確認する。
+- `notify-send テスト` で、通知そのものが出るか試す。
+- 警告を出す残量は `/etc/UPower/UPower.conf` の `PercentageLow`（20）と `PercentageCritical`（5）、
+  シャットダウンする残量は `PercentageAction`（2）。変えたら `sudo systemctl restart upower`。
+
 ## SSH がつながらない（家の外から・別のネットワークから）
 
 ファイアウォール（`/etc/nftables.conf`）で、SSH はプライベートアドレス（192.168.x.x など）とリンクローカルからだけ受け付けている。

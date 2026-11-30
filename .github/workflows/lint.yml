@@ -24,7 +24,7 @@ jobs:
           shellcheck --version
           # 方言は各ファイルの shebang / shellcheck directive に任せる（-s で上書きしない）
           shellcheck install.sh config/labwc/autostart config/labwc/close-firefox-on-shutdown \
-            system/grub-09-kiosk tools/set-grub-password
+            config/labwc/battery-notify system/grub-09-kiosk tools/set-grub-password
           # ~/.profile に追記される断片。~/.profile は sh として読まれる
           shellcheck -s sh config/profile.snippet
 
@@ -32,6 +32,7 @@ jobs:
         run: |
           bash -n install.sh
           sh -n config/labwc/autostart
+          sh -n config/labwc/battery-notify
           sh -n config/profile.snippet
 
       - name: XML syntax (labwc rc.xml)

@@ -1,0 +1,34 @@
+# mako（通知）の設定（~/.config/mako/config）。
+# 電池の残量と警告（~/.config/labwc/battery-notify）を画面の右上に出す。
+# Firefox で通知を許可したサイトの通知も、ここに出る。
+# クリックすると消える。キーボードの入力は奪わない（リモートデスクトップで打っている途中でも邪魔をしない）。
+
+font=Noto Sans CJK JP 11
+width=320
+height=140
+margin=12
+padding=10,14
+border-size=2
+border-radius=8
+background-color=#202020F0
+text-color=#FFFFFFFF
+border-color=#888780FF
+icons=0
+max-visible=3
+
+# 全画面（fn + F11）の Firefox の上にも出す
+layer=overlay
+anchor=top-right
+
+# 出すときに時間を決めていない通知（Web サイトの通知など）は 10 秒で消す
+default-timeout=10000
+
+# 電池が残り少ない（20%）
+[category=x-mbp-kiosk.battery.low]
+border-color=#EF9F27FF
+background-color=#412402F0
+
+# 電池がほとんどない（5%）
+[urgency=critical]
+border-color=#E24B4AFF
+background-color=#501313F0
